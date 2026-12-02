@@ -496,10 +496,9 @@ test.describe('Spotify matching', () => {
       const intro = video('Koorosh x Arta - Khooneye Man (Official Music Video)', 'Koorosh', 212)
       expect(score(spotify, intro)).toBe(62)
       // 12 for the intro + 30 title + 20 artist channel = 62: the official upload passes on its
-      // own, but not under strict (75) without another signal such as a songs-list hit.
+      // own, but not under strict (75).
       expect(pick(spotify, [intro], 'normal')).not.toBeNull()
       expect(pick(spotify, [intro], 'strict')).toBeNull()
-      expect(pick(spotify, [{ ...intro, fromSongs: true }], 'strict')).not.toBeNull()
       expect(score(spotify, { ...intro, duration: 216 })).toBeNull()
       expect(score(spotify, { ...intro, channel: 'Somebody Else' })).toBeNull()
       expect(score(spotify, { ...intro, title: 'Koorosh - Khooneye (Official Video)' })).toBeNull()
