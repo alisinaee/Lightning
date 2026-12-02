@@ -144,9 +144,40 @@ export interface SpotifyStartRequest {
   probeId: string
   selected: number[] | 'all'
   dir?: string
+  /** This job's format. Omitted: the options' container. */
+  container?: 'auto' | 'm4a' | 'mp3'
+  /** Only for 'mp3'. Omitted: the options' bitrate. */
+  mp3Bitrate?: SpotifyMp3Bitrate
 }
 
-export type SpotifyContainer = 'auto' | 'opus' | 'm4a' | 'mp3' | 'flac'
+/** Answer of the duplicate check: indexes into the probed collection's tracks. */
+export interface SpotifyExistingResult {
+  /** In the Spotify library (and the file still exists). */
+  inLibrary: number[]
+  /** The expected file is already in the folder this job would use. */
+  inFolder: number[]
+}
+
+/** What the add dialog's Test button learns about the download source. */
+export interface SpotifyTestResult {
+  provider: SpotifyProviderId
+  ok: boolean
+  problem?: 'signin' | 'network' | 'no-match' | 'engine'
+  message?: string
+  /** The track the test used. */
+  track?: { index: number; title: string; artists: string[] }
+  match?: { title: string; channel?: string; deltaSec: number; score: number; topic: boolean }
+  formats?: { opusKbps?: number; aacKbps?: number; premium: boolean }
+  /** 'm4a' when 256 kb/s AAC (Premium) is on offer, else 'auto' (Opus). */
+  suggested: 'auto' | 'm4a'
+  ms: number
+}
+
+export type SpotifyMp3Bitrate = 320 | 256 | 192 | 128
+export const SPOTIFY_MP3_BITRATES: readonly SpotifyMp3Bitrate[] = [320, 256, 192, 128]
+
+/** There is no lossless source in v1, so there is no FLAC. */
+export type SpotifyContainer = 'auto' | 'opus' | 'm4a' | 'mp3'
 export type SpotifyNamePattern = '{artist} - {title}' | '{n} - {artist} - {title}' | '{title}'
 
 export interface SpotifyProviderSlot {
@@ -158,8 +189,9 @@ export interface SpotifyOptions {
   /** '' = <Downloads>/Spotify */
   folder: string
   providerOrder: SpotifyProviderSlot[]
-  /** 'flac' applies to lossless sources only. */
   container: SpotifyContainer
+  /** Bitrate when the container is 'mp3'. */
+  mp3Bitrate: SpotifyMp3Bitrate
   namePattern: SpotifyNamePattern
   /** A single track never gets a folder. */
   folderPerCollection: boolean
@@ -183,12 +215,13 @@ export const DEFAULT_SPOTIFY_OPTIONS: SpotifyOptions = {
     { id: 'tool', enabled: false }
   ],
   container: 'auto',
+  mp3Bitrate: 320,
   namePattern: '{artist} - {title}',
   folderPerCollection: true,
   embedCover: true,
   lyrics: 'off',
   writeM3u: true,
-  dedupe: 'copy',
+  dedupe: 'skip',
   concurrency: 3,
   matchStrictness: 'normal',
   notifyOnFinish: true,

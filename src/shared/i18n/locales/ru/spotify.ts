@@ -148,5 +148,71 @@ export default {
   'Spotify downloads': 'Загрузки Spotify',
   'No Spotify downloads yet': 'Загрузок из Spotify пока нет',
   'Paste a link to a Spotify track, album or playlist.':
-    'Вставьте ссылку на трек, альбом или плейлист Spotify.'
+    'Вставьте ссылку на трек, альбом или плейлист Spotify.',
+  'AAC {kbps} kb/s': 'AAC {kbps} кбит/с',
+  'AAC, 128 kb/s (256 kb/s with YouTube Music Premium)':
+    'AAC, 128 кбит/с (256 кбит/с с YouTube Music Premium)',
+  'Already downloaded': 'Уже загружено',
+  'Can’t reach YouTube': 'Нет связи с YouTube',
+  'Default format': 'Формат по умолчанию',
+  'Download track': 'Скачать трек',
+  'Downloaded before': 'Загружено раньше',
+  'Engine missing': 'Нет загрузчика',
+  'Finds each track and downloads its audio': 'Находит каждый трек и скачивает его звук',
+  'Format & quality': 'Формат и качество',
+  'In this folder': 'В этой папке',
+  'M4A 256 kb/s — your YouTube Music Premium sign-in allows it':
+    'M4A 256 кбит/с — ваш вход в YouTube Music Premium это позволяет',
+  'MP3 quality': 'Качество MP3',
+  'Matched “{title}” by {artist} on the Topic channel, {seconds} s apart':
+    'Найден «{title}» — {artist} на канале Topic, разница {seconds} с',
+  'Matched “{title}” by {artist}, {seconds} s apart':
+    'Найден «{title}» — {artist}, разница {seconds} с',
+  Matching: 'Сопоставление',
+  'More sources are coming: your own server or tool.':
+    'Скоро появятся другие источники: ваш сервер или инструмент.',
+  'Needs YouTube sign-in': 'Нужен вход в YouTube',
+  'No match for the test track': 'Для тестового трека нет совпадения',
+  "Optional. Adds ISRC codes for exact matches and reads Spotify's own playlists.":
+    'Необязательно. Добавляет коды ISRC для точных совпадений и читает собственные плейлисты Spotify.',
+  'Opus {kbps} kb/s': 'Opus {kbps} кбит/с',
+  'Opus, about 130–160 kb/s (best, no re-encoding)':
+    'Opus, около 130–160 кбит/с (лучшее, без перекодирования)',
+  Original: 'Оригинал',
+  'Partial (first {read})': 'Не полностью (первые {read})',
+  'Paste your Client ID': 'Вставьте Client ID',
+  'Re-encoded from the original, for older players':
+    'Перекодируется из оригинала, для старых плееров',
+  'Read without a Spotify key': 'Прочитано без ключа Spotify',
+  'Reading progress': 'Ход чтения',
+  'Save another copy': 'Сохранить ещё одну копию',
+  Show: 'Показать',
+  'Skip it (recommended)': 'Пропустить (рекомендуется)',
+  'Skip them': 'Пропустить их',
+  Source: 'Источник',
+  Suggested: 'Рекомендуется',
+  Test: 'Проверить',
+  'The add dialog starts with this and lets you change it for each download.':
+    'Окно добавления начинает с него, и его можно изменить для каждой загрузки.',
+  'Track already downloaded': 'Трек уже загружен',
+  'Tracks that are already downloaded': 'Уже загруженные треки',
+  Works: 'Работает',
+  'You can start now. Downloads will wait until you sign in to YouTube.':
+    'Можно начинать. Загрузки подождут, пока вы не войдёте в YouTube.',
+  'YouTube Music': 'YouTube Music',
+  '{kbps} kb/s': '{kbps} кбит/с',
+  '{n} in this folder · {m} elsewhere in your Spotify downloads':
+    '{n} в этой папке · {m} в других местах ваших загрузок Spotify',
+  'Download {count} tracks': {
+    one: 'Скачать {count} трек',
+    few: 'Скачать {count} трека',
+    many: 'Скачать {count} треков',
+    other: 'Скачать {count} трека'
+  },
+  '{count} tracks are already downloaded': {
+    one: '{count} трек уже загружен',
+    few: '{count} трека уже загружены',
+    many: '{count} треков уже загружены',
+    other: '{count} трека уже загружены'
+  }
 } satisfies Dict

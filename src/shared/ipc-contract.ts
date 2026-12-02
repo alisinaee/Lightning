@@ -10,10 +10,12 @@ import type {
   YoutubeVideoMeta
 } from './youtube'
 import type {
+  SpotifyExistingResult,
   SpotifyJobSummary,
   SpotifyOptions,
   SpotifyStartRequest,
   SpotifyStatus,
+  SpotifyTestResult,
   SpotifyTrackMeta,
   SpotifyWatchResult
 } from './spotify'
@@ -266,6 +268,16 @@ export interface IpcContract {
   spotifyStart: {
     args: [request: SpotifyStartRequest]
     result: { jobId: string; warning?: string }
+  }
+  /** Which probed tracks are already downloaded: in the library, or in the folder `dir` would use. */
+  spotifyCheckExisting: {
+    args: [probeId: string, dir?: string]
+    result: SpotifyExistingResult
+  }
+  /** Searches and inspects (no download) one track on the download source. */
+  spotifyTestSource: {
+    args: [probeId: string, index?: number]
+    result: SpotifyTestResult
   }
   spotifyListJobs: { args: []; result: SpotifyJobSummary[] }
   /** Opens one job's tracks (patches follow as spotifyTrackPatch); null closes it. */

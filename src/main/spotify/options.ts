@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   DEFAULT_SPOTIFY_OPTIONS,
+  SPOTIFY_MP3_BITRATES,
   type SpotifyOptions,
   type SpotifyProviderId
 } from '../../shared/spotify'
@@ -37,7 +38,7 @@ type Stored = Omit<SpotifyOptions, 'spotifyApp' | 'server'> & {
 }
 
 const PROVIDER_IDS: readonly SpotifyProviderId[] = ['youtube', 'server', 'tool']
-const CONTAINERS = ['auto', 'opus', 'm4a', 'mp3', 'flac'] as const
+const CONTAINERS = ['auto', 'opus', 'm4a', 'mp3'] as const
 const PATTERNS = ['{artist} - {title}', '{n} - {artist} - {title}', '{title}'] as const
 const LYRICS = ['off', 'lrc', 'embed'] as const
 const DEDUPE = ['copy', 'skip', 'download'] as const
@@ -120,6 +121,7 @@ function clean(raw: unknown): Stored {
     folder: text(input.folder, d.folder),
     providerOrder: cleanProviders(input.providerOrder),
     container: pick(input.container, CONTAINERS, d.container),
+    mp3Bitrate: pick(input.mp3Bitrate, SPOTIFY_MP3_BITRATES, d.mp3Bitrate),
     namePattern: pick(input.namePattern, PATTERNS, d.namePattern),
     folderPerCollection: flag(input.folderPerCollection, d.folderPerCollection),
     embedCover: flag(input.embedCover, d.embedCover),

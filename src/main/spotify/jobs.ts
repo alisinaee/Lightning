@@ -27,6 +27,7 @@ import {
   type SpotifyHold,
   type SpotifyJobStatus,
   type SpotifyJobSummary,
+  type SpotifyMp3Bitrate,
   type SpotifyOptions,
   type SpotifyProviderId,
   type SpotifyTrackMeta,
@@ -93,6 +94,14 @@ interface StoredMeta {
   head: SpotifyCollectionHead
   tracks: SpotifyTrackMeta[]
   selected: number[]
+  /** This job's format; a job saved before it existed has none and follows the options. */
+  container?: SpotifyJobFormat['container']
+  mp3Bitrate?: SpotifyMp3Bitrate
+}
+
+export interface SpotifyJobFormat {
+  container?: 'auto' | 'm4a' | 'mp3'
+  mp3Bitrate?: SpotifyMp3Bitrate
 }
 
 interface Job {
@@ -106,6 +115,7 @@ interface Job {
   bytesTracks: number
   cursor: number
   multiDisc: boolean
+  format: SpotifyJobFormat
   inflight: number
   removed: boolean
   stateDirty: boolean
@@ -209,6 +219,16 @@ export class SpotifyJobManager {
     return join(this.deps.dataDir, 'collections', `${id}.state.json`)
   }
 
+  /** The job's own format; a job from before formats existed follows the options. */
+  private formatOf(job: Job): { container: 'auto' | 'm4a' | 'mp3'; mp3Bitrate: SpotifyMp3Bitrate } {
+    const fallback = this.opts.container
+    return {
+      container:
+        job.format.container ?? (fallback === 'mp3' ? 'mp3' : fallback === 'm4a' ? 'm4a' : 'auto'),
+      mp3Bitrate: job.format.mp3Bitrate ?? this.opts.mp3Bitrate
+    }
+  }
+
   // ---- Options (cached; pump is synchronous) ----
 
   private async refreshOptions(): Promise<void> {
@@ -275,13 +295,17 @@ export class SpotifyJobManager {
       }
       await this.deleteTemps(summary.dir)
     }
-    return this.buildJob(summary, meta.tracks, states)
+    return this.buildJob(summary, meta.tracks, states, {
+      container: meta.container,
+      mp3Bitrate: meta.mp3Bitrate
+    })
   }
 
   private buildJob(
     summary: SpotifyJobSummary,
     tracks: SpotifyTrackMeta[],
-    states: SpotifyTrackState[]
+    states: SpotifyTrackState[],
+    format: SpotifyJobFormat = {}
   ): Job {
     const job: Job = {
       summary,
@@ -293,6 +317,7 @@ export class SpotifyJobManager {
       bytesTracks: 0,
       cursor: 0,
       multiDisc: tracks.some((t) => (t.discNumber ?? 1) > 1),
+      format,
       inflight: 0,
       removed: false,
       stateDirty: false,
@@ -485,7 +510,8 @@ export class SpotifyJobManager {
   async start(
     meta: SpotifyCollectionMeta,
     selected: number[] | 'all',
-    dir?: string
+    dir?: string,
+    format: SpotifyJobFormat = {}
   ): Promise<{ jobId: string; warning?: string }> {
     await this.refreshOptions()
     const opts = this.opts
@@ -545,10 +571,16 @@ export class SpotifyJobManager {
       metaSource: meta.source,
       createdAt: this.now()
     }
-    const stored: StoredMeta = { head, tracks: meta.tracks, selected: wanted }
+    const jobFormat: SpotifyJobFormat = {
+      container:
+        format.container ??
+        (opts.container === 'mp3' ? 'mp3' : opts.container === 'm4a' ? 'm4a' : 'auto'),
+      mp3Bitrate: format.mp3Bitrate ?? opts.mp3Bitrate
+    }
+    const stored: StoredMeta = { head, tracks: meta.tracks, selected: wanted, ...jobFormat }
     await updateJson(this.metaFile(id), () => stored)
     await updateJson(this.stateFile(id), () => states)
-    const job = this.buildJob(summary, meta.tracks, states)
+    const job = this.buildJob(summary, meta.tracks, states, jobFormat)
     job.lastStateWrite = this.now()
     this.jobs.set(id, job)
     await this.saveJobs()
@@ -1071,6 +1103,7 @@ export class SpotifyJobManager {
     const ctx: ProviderContext = {
       track: job.tracks[state.i],
       state,
+      container: this.formatOf(job).container === 'm4a' ? 'm4a' : 'auto',
       tmpDir,
       signal: ctrl.signal,
       onPhase: (phase) => {
@@ -1113,7 +1146,8 @@ export class SpotifyJobManager {
     const meta = job.tracks[state.i]
     const opts = this.opts
     const ffmpeg = this.deps.ffmpegPath() as string
-    const toMp3 = mode.kind === 'download' && opts.container === 'mp3'
+    const format = this.formatOf(job)
+    const toMp3 = mode.kind === 'download' && format.container === 'mp3'
     const ext = toMp3 ? '.mp3' : extname(source).toLowerCase() || '.opus'
     const stage = join(tmpDir, `out${ext}`)
 
@@ -1135,6 +1169,7 @@ export class SpotifyJobManager {
         trackTotal: job.tracks.length,
         coverFile: cover,
         container: toMp3 ? 'mp3' : 'keep',
+        mp3Bitrate: format.mp3Bitrate,
         comment: meta.id ? canonicalSpotifyUrl({ kind: 'track', id: meta.id }) : '',
         signal
       })

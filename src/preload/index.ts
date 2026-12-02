@@ -114,6 +114,10 @@ const lightningApi = {
   spotifyProbeTracks: (probeId: string, from: number, count: number) =>
     invoke('spotifyProbeTracks', probeId, from, count),
   spotifyStart: (request: SpotifyStartRequest) => invoke('spotifyStart', request),
+  spotifyCheckExisting: (probeId: string, dir?: string) =>
+    invoke('spotifyCheckExisting', probeId, dir),
+  spotifyTestSource: (probeId: string, index?: number) =>
+    invoke('spotifyTestSource', probeId, index),
   spotifyListJobs: () => invoke('spotifyListJobs'),
   spotifyWatchJob: (jobId: string | null) => invoke('spotifyWatchJob', jobId),
   spotifyPause: (jobIds: string[]) => invoke('spotifyPause', jobIds),

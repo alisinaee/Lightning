@@ -27,8 +27,10 @@ export interface TagFileOptions {
   trackTotal?: number
   /** A JPEG or PNG on disk. */
   coverFile?: string
-  /** 'keep' copies the source codec; 'mp3' transcodes to MP3 at the best VBR setting. */
+  /** 'keep' copies the source codec; 'mp3' re-encodes to MP3 at `mp3Bitrate`. */
   container: 'keep' | 'mp3'
+  /** kb/s for 'mp3' (default 320). */
+  mp3Bitrate?: number
   comment: string
   lyrics?: string
   signal?: AbortSignal
@@ -155,7 +157,7 @@ export async function tagFile(opts: TagFileOptions): Promise<void> {
       args.push('-map', '2', '-disposition:v', 'attached_pic', '-c:v', 'copy')
     }
     if (container === 'mp3') {
-      args.push('-c:a', 'libmp3lame', '-q:a', '0')
+      args.push('-c:a', 'libmp3lame', '-b:a', `${opts.mp3Bitrate ?? 320}k`)
     } else {
       args.push('-c:a', 'copy')
     }

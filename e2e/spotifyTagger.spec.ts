@@ -123,6 +123,28 @@ test('tagging writes readable tags and keeps the cover for each container', asyn
   expect((await stat(join(dir, 'out.opus'))).size).toBeGreaterThan(0)
 })
 
+test('mp3 is re-encoded at the bitrate it is given', async () => {
+  for (const bitrate of [320, 128]) {
+    const finalPath = join(dir, `out-${bitrate}.mp3`)
+    await tagFile({
+      ffmpegPath: ffmpeg,
+      input: sineOpus,
+      finalPath,
+      meta: META,
+      container: 'mp3',
+      mp3Bitrate: bitrate,
+      comment: COMMENT
+    })
+    const verified = await verifyAudio(finalPath, ffmpeg, 3000, 1000)
+    expect(verified.ok).toBe(true)
+    if (verified.ok) {
+      expect(verified.info.codec).toBe('mp3')
+      // Constant bitrate: the stream reports what was asked for.
+      expect(verified.info.kbps).toBe(bitrate)
+    }
+  }
+})
+
 test('spike: an Opus cover is read back from METADATA_BLOCK_PICTURE', async () => {
   // Opus gets no picture stream from us: the only way the cover can show is the comment.
   const finalPath = join(dir, 'spike.opus')

@@ -110,7 +110,6 @@ function makeHarness(
       return child as unknown as ChildProcess
     },
     baseArgs: async () => ['--js-runtimes', 'node:/usr/bin/node'],
-    container: () => 'opus',
     strictness: () => 'normal',
     available: async () => true
   }
@@ -118,10 +117,15 @@ function makeHarness(
   return { dir, runCalls, spawnCalls, phases, progress, controller, deps }
 }
 
-function contextFor(h: Harness, state: SpotifyTrackState = { i: 0, s: 'queued' }): ProviderContext {
+function contextFor(
+  h: Harness,
+  state: SpotifyTrackState = { i: 0, s: 'queued' },
+  container: ProviderContext['container'] = 'auto'
+): ProviderContext {
   return {
     track,
     state,
+    container,
     tmpDir: h.dir,
     signal: h.controller.signal,
     onPhase: (phase) => h.phases.push(phase),
@@ -173,13 +177,26 @@ test.describe('spotify youtube provider (node)', () => {
       download: { ext: 'm4a', code: 0 }
     })
     dirs.push(h.dir)
-    const provider = createYoutubeProvider({ ...h.deps, container: () => 'm4a' })
-    const result = await provider.fetch(contextFor(h, { i: 0, s: 'queued', match: 'cachedVid01' }))
+    const provider = createYoutubeProvider(h.deps)
+    const result = await provider.fetch(
+      contextFor(h, { i: 0, s: 'queued', match: 'cachedVid01' }, 'm4a')
+    )
 
     expect(result).toEqual({ ok: true, file: join(h.dir, 'a.m4a'), match: 'cachedVid01' })
     expect(h.runCalls).toHaveLength(0)
     expect(h.spawnCalls[0]).toContain('https://music.youtube.com/watch?v=cachedVid01')
-    expect(h.spawnCalls[0][h.spawnCalls[0].indexOf('-f') + 1]).toBe('140/bestaudio[ext=m4a]')
+    expect(h.spawnCalls[0][h.spawnCalls[0].indexOf('-f') + 1]).toBe('141/140/bestaudio[ext=m4a]')
+  })
+
+  test('the format follows the track context: opus and auto are the original', async () => {
+    for (const container of ['opus', 'auto'] as const) {
+      const h = makeHarness({ download: { ext: 'webm', code: 0 } })
+      dirs.push(h.dir)
+      await createYoutubeProvider(h.deps).fetch(
+        contextFor(h, { i: 0, s: 'queued', match: 'cachedVid01' }, container)
+      )
+      expect(h.spawnCalls[0][h.spawnCalls[0].indexOf('-f') + 1]).toBe('251/250/bestaudio')
+    }
   })
 
   test('a sign-in error while downloading holds the provider on youtube-signin', async () => {

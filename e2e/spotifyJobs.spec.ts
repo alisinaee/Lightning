@@ -462,7 +462,7 @@ test('a 5,000-track job writes state.json at most once per 2 s', async () => {
 
 test('dedupe copy reuses a library file; skip skips; download fetches again', async () => {
   const f = fake()
-  const h = await harness('dedupe', f)
+  const h = await harness('dedupe', f, { options: { dedupe: 'copy' } })
   await h.manager.load()
   const shared = makeTracks(2, 'S')
   const first = await h.manager.start(collection('playlist', 'First list', shared), 'all')
@@ -555,4 +555,42 @@ test('failed tracks retry; remove with trashFiles deletes the files and the fold
   await expect(stat(dir)).rejects.toThrow()
   const saved = JSON.parse(await readFile(join(h.dataDir, 'jobs.json'), 'utf-8'))
   expect(saved).toEqual([])
+})
+
+test("a job keeps the format it was started with, not the options'", async () => {
+  const seen: string[] = []
+  const f = fake(async (ctx) => {
+    seen.push(ctx.container)
+    return okFile(ctx)
+  })
+  const h = await harness('format', f, { options: { container: 'opus', mp3Bitrate: 320 } })
+  await h.manager.load()
+
+  // MP3 at 128 kb/s for this job: the provider gets the original, the file is re-encoded.
+  const mp3 = await h.manager.start(
+    collection('playlist', 'Mp3 job', makeTracks(1, 'M')),
+    'all',
+    undefined,
+    { container: 'mp3', mp3Bitrate: 128 }
+  )
+  await waitFor(() => job(h, mp3.jobId).status === 'completed')
+  const mp3File = h.manager.filePath(mp3.jobId, 0) as string
+  expect(mp3File.endsWith('.mp3')).toBe(true)
+  const verdict = await verifyAudio(mp3File, ffmpeg, 3000, 1000)
+  expect(verdict.ok && verdict.info.kbps).toBe(128)
+
+  // M4A for another job reaches the provider; the saved job meta holds the choice.
+  const m4a = await h.manager.start(
+    collection('playlist', 'M4a job', makeTracks(1, 'A')),
+    'all',
+    undefined,
+    { container: 'm4a' }
+  )
+  await waitFor(() => job(h, m4a.jobId).status === 'completed')
+  expect(seen).toEqual(['auto', 'm4a'])
+  const meta = JSON.parse(
+    await readFile(join(h.dataDir, 'collections', `${m4a.jobId}.meta.json`), 'utf-8')
+  )
+  expect(meta.container).toBe('m4a')
+  expect(meta.mp3Bitrate).toBe(320)
 })

@@ -8,6 +8,8 @@ import {
   type SpotifyCollectionMeta,
   type SpotifyJobSummary,
   type SpotifyMetaErrorCode,
+  SPOTIFY_MP3_BITRATES,
+  type SpotifyMp3Bitrate,
   type SpotifyOptions,
   type SpotifyProbeProgress,
   type SpotifyProbeResult,
@@ -29,6 +31,9 @@ import { coverFile } from '../spotify/covers'
 import { resolveRef } from '../spotify/refs'
 import { createSpotifyOptionsStore } from '../spotify/options'
 import { createLibrary } from '../spotify/library'
+import { findExisting } from '../spotify/existing'
+import { testSource } from '../spotify/sourceTest'
+import { jobDir } from '../spotify/paths'
 import { createYoutubeProvider } from '../spotify/providers/youtube'
 import { SpotifyJobManager } from '../spotify/jobs'
 import {
@@ -92,6 +97,20 @@ async function freeBytes(dir: string): Promise<number | undefined> {
   return undefined
 }
 
+/** An optional absolute folder from the renderer. */
+function folderArg(value: unknown): string | undefined {
+  if (value === undefined || value === '') return undefined
+  if (
+    typeof value !== 'string' ||
+    value.length > MAX_PATH ||
+    value.includes('\0') ||
+    !isAbsolute(value)
+  ) {
+    throw new Error('Invalid folder.')
+  }
+  return value
+}
+
 function metaErrorCode(error: unknown): { code: SpotifyMetaErrorCode; message?: string } {
   if (error instanceof SpotifyMetaError) return { code: error.code, message: error.message }
   return { code: 'network', message: error instanceof Error ? error.message : String(error) }
@@ -120,7 +139,7 @@ export async function registerSpotifyHandlers(
   const send = (channel: string, ...args: unknown[]): void =>
     sendToWindow(getWindow(), channel, ...args)
 
-  const youtube = createYoutubeProvider({
+  const youtubeDeps = {
     run: runYtDlp,
     spawn: (args) => spawnYtDlp(args),
     // The same proxy and sign-in the YouTube section uses (see youtube/jobs.ts). The JavaScript
@@ -132,11 +151,10 @@ export async function registerSpotifyHandlers(
       args.push(...signInArgs(await loadYoutubeOptions()))
       return args
     },
-    container: () =>
-      current.container === 'opus' || current.container === 'm4a' ? current.container : 'auto',
     strictness: () => current.matchStrictness,
     available: async () => (await getYoutubeStatus()).binary
-  })
+  }
+  const youtube = createYoutubeProvider(youtubeDeps)
 
   // Pushes
   const throttler = createJobThrottler<SpotifyJobSummary>({
@@ -300,21 +318,49 @@ export async function registerSpotifyHandlers(
         throw new Error('Invalid track list.')
       }
     }
-    let dir: string | undefined
-    if (request.dir !== undefined) {
+    const dir = folderArg(request.dir)
+    let container: 'auto' | 'm4a' | 'mp3' | undefined
+    if (request.container !== undefined) {
       if (
-        typeof request.dir !== 'string' ||
-        request.dir.length > MAX_PATH ||
-        request.dir.includes('\0') ||
-        !isAbsolute(request.dir)
+        request.container !== 'auto' &&
+        request.container !== 'm4a' &&
+        request.container !== 'mp3'
       ) {
-        throw new Error('Invalid folder.')
+        throw new Error('Invalid format.')
       }
-      dir = request.dir
+      container = request.container
     }
-    const started = await jobs.start(meta, selected, dir)
+    let mp3Bitrate: SpotifyMp3Bitrate | undefined
+    if (request.mp3Bitrate !== undefined) {
+      if (!SPOTIFY_MP3_BITRATES.includes(request.mp3Bitrate as SpotifyMp3Bitrate)) {
+        throw new Error('Invalid quality.')
+      }
+      mp3Bitrate = request.mp3Bitrate as SpotifyMp3Bitrate
+    }
+    const started = await jobs.start(meta, selected, dir, { container, mp3Bitrate })
     probes.discard(request.probeId)
     return started
+  })
+  handle('spotifyCheckExisting', async (_event, probeId, dir) => {
+    if (!isId(probeId)) throw new Error('Invalid request.')
+    const meta = probes.get(probeId)
+    if (!meta) throw new Error(t('That link was read too long ago. Read it again.'))
+    const base = folderArg(dir) || current.folder || join(getDefaultDownloadsDir(), 'Spotify')
+    const target = jobDir(base, meta.title, current.folderPerCollection, meta.ref.kind === 'track')
+    return findExisting({
+      tracks: meta.tracks,
+      dir: target,
+      namePattern: current.namePattern,
+      lookup: (id) => library.lookup(id)
+    })
+  })
+  handle('spotifyTestSource', async (_event, probeId, index) => {
+    if (!isId(probeId) || (index !== undefined && (!Number.isInteger(index) || index < 0))) {
+      throw new Error('Invalid request.')
+    }
+    const meta = probes.get(probeId)
+    if (!meta) throw new Error(t('That link was read too long ago. Read it again.'))
+    return testSource(youtubeDeps, meta.tracks, index)
   })
   handle('spotifyListJobs', async () => jobs.list())
   handle('spotifyWatchJob', async (_event, jobId) => {

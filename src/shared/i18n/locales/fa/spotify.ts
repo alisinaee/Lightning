@@ -146,5 +146,61 @@ export default {
   'Spotify downloads': 'دانلودهای Spotify',
   'No Spotify downloads yet': 'هنوز دانلودی از Spotify نیست',
   'Paste a link to a Spotify track, album or playlist.':
-    'پیوند یک آهنگ، آلبوم یا فهرست پخش Spotify را جای‌گذاری کنید.'
+    'پیوند یک آهنگ، آلبوم یا فهرست پخش Spotify را جای‌گذاری کنید.',
+  'AAC {kbps} kb/s': 'AAC ‏{kbps} kb/s',
+  'AAC, 128 kb/s (256 kb/s with YouTube Music Premium)':
+    'AAC، ‏128 kb/s (با YouTube Music Premium ‏256 kb/s)',
+  'Already downloaded': 'دانلودشده‌ها',
+  'Can’t reach YouTube': 'اتصال به YouTube برقرار نشد',
+  'Default format': 'قالب پیش‌فرض',
+  'Download track': 'دانلود آهنگ',
+  'Downloaded before': 'قبلاً دانلود شده',
+  'Engine missing': 'موتور دانلود نیست',
+  'Finds each track and downloads its audio': 'هر آهنگ را پیدا می‌کند و صدایش را دانلود می‌کند',
+  'Format & quality': 'قالب و کیفیت',
+  'In this folder': 'در این پوشه',
+  'M4A 256 kb/s — your YouTube Music Premium sign-in allows it':
+    'M4A ‏256 kb/s — ورود شما به YouTube Music Premium این را ممکن می‌کند',
+  'MP3 quality': 'کیفیت MP3',
+  'Matched “{title}” by {artist} on the Topic channel, {seconds} s apart':
+    '«{title}» از {artist} در کانال Topic پیدا شد، با {seconds} ثانیه اختلاف',
+  'Matched “{title}” by {artist}, {seconds} s apart':
+    '«{title}» از {artist} پیدا شد، با {seconds} ثانیه اختلاف',
+  Matching: 'تطبیق',
+  'More sources are coming: your own server or tool.':
+    'منبع‌های بیشتری در راه است: سرور یا ابزار خودتان.',
+  'Needs YouTube sign-in': 'نیاز به ورود به YouTube',
+  'No match for the test track': 'برای آهنگ آزمایشی تطبیقی پیدا نشد',
+  "Optional. Adds ISRC codes for exact matches and reads Spotify's own playlists.":
+    'اختیاری. کدهای ISRC را برای تطبیق دقیق اضافه می‌کند و فهرست‌های پخش خود Spotify را می‌خواند.',
+  'Opus {kbps} kb/s': 'Opus ‏{kbps} kb/s',
+  'Opus, about 130–160 kb/s (best, no re-encoding)':
+    'Opus، حدود ۱۳۰ تا ۱۶۰ kb/s (بهترین، بدون بازکدگذاری)',
+  Original: 'اصلی',
+  'Partial (first {read})': 'ناقص ({read} مورد اول)',
+  'Paste your Client ID': 'شناسهٔ کلاینت را جای‌گذاری کنید',
+  'Re-encoded from the original, for older players':
+    'از فایل اصلی دوباره کدگذاری می‌شود، برای پخش‌کننده‌های قدیمی',
+  'Read without a Spotify key': 'بدون کلید Spotify خوانده شد',
+  'Reading progress': 'پیشرفت خواندن',
+  'Save another copy': 'ذخیرهٔ یک نسخهٔ دیگر',
+  Show: 'نمایش',
+  'Skip it (recommended)': 'رد شود (پیشنهادی)',
+  'Skip them': 'ردشان کن',
+  Source: 'منبع',
+  Suggested: 'پیشنهادی',
+  Test: 'آزمایش',
+  'The add dialog starts with this and lets you change it for each download.':
+    'پنجرهٔ افزودن با این شروع می‌کند و می‌توانید آن را برای هر دانلود تغییر دهید.',
+  'Track already downloaded': 'آهنگی که قبلاً دانلود شده',
+  'Tracks that are already downloaded': 'آهنگ‌هایی که قبلاً دانلود شده‌اند',
+  Works: 'کار می‌کند',
+  'You can start now. Downloads will wait until you sign in to YouTube.':
+    'می‌توانید همین حالا شروع کنید. دانلودها تا ورود شما به YouTube منتظر می‌مانند.',
+  'YouTube Music': 'YouTube Music',
+  '{kbps} kb/s': '{kbps} kb/s',
+  '{n} in this folder · {m} elsewhere in your Spotify downloads':
+    '{n} در این پوشه · {m} جای دیگر در دانلودهای Spotify شما',
+  'Download {count} tracks': { other: 'دانلود {count} آهنگ' },
+  '{count} tracks are already downloaded': { other: '{count} آهنگ قبلاً دانلود شده' }
 } satisfies Dict

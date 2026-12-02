@@ -9,6 +9,8 @@ export interface ProviderContext {
   track: SpotifyTrackMeta
   /** Read state.match to reuse a cached match. */
   state: SpotifyTrackState
+  /** The source format wanted for this track ('auto' and 'opus' are the original). */
+  container: 'opus' | 'm4a' | 'auto'
   /** Empty folder inside the job folder, deleted afterwards. */
   tmpDir: string
   signal: AbortSignal

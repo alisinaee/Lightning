@@ -133,7 +133,7 @@ function containsPhrase(text: string, phrase: string): boolean {
   return phrase !== '' && ` ${text} `.includes(` ${phrase} `)
 }
 
-function isTopic(c: MatchCandidate): boolean {
+export function isTopic(c: MatchCandidate): boolean {
   return /-\s*Topic$/i.test((c.channel ?? '').trim())
 }
 

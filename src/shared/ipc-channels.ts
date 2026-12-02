@@ -126,6 +126,8 @@ export const IpcChannels = {
   spotifyProbeCancel: 'spotify:probe-cancel',
   spotifyProbeTracks: 'spotify:probe-tracks',
   spotifyStart: 'spotify:start',
+  spotifyCheckExisting: 'spotify:check-existing',
+  spotifyTestSource: 'spotify:test-source',
   spotifyListJobs: 'spotify:list-jobs',
   spotifyWatchJob: 'spotify:watch-job',
   spotifyPause: 'spotify:pause',

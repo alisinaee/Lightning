@@ -210,13 +210,15 @@ test.describe('options store', () => {
     const store = createSpotifyOptionsStore(dir, fakeCrypto())
     const saved = await store.save({
       folder: '/Music/Spotify',
-      container: 'flac',
+      container: 'mp3',
+      mp3Bitrate: 192,
       concurrency: 9 as never,
       spotifyApp: { clientId: 'abc123', hasSecret: true },
       server: { baseUrl: 'javascript:alert(1)', hasSecret: false }
     })
     expect(saved.folder).toBe('/Music/Spotify')
-    expect(saved.container).toBe('flac')
+    expect(saved.container).toBe('mp3')
+    expect(saved.mp3Bitrate).toBe(192)
     expect(saved.concurrency).toBe(4)
     expect(saved.spotifyApp).toEqual({ clientId: 'abc123', hasSecret: false })
     expect(saved.server.baseUrl).toBe('')

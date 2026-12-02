@@ -1,12 +1,9 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowCounterClockwise as RotateCcw,
-  FolderOpen
-} from '@phosphor-icons/react'
+import { CaretDown, ArrowCounterClockwise as RotateCcw, FolderOpen } from '@phosphor-icons/react'
+import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
-import { Checkbox } from '../ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import { Input } from '../ui/input'
 import { Switch } from '../ui/switch'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet'
@@ -15,10 +12,10 @@ import { useSpotifyStore } from '../../store/useSpotifyStore'
 import { cn } from 'cn'
 import { t } from '@shared/i18n/react'
 import {
-  type SpotifyContainer,
+  SPOTIFY_MP3_BITRATES,
+  type SpotifyMp3Bitrate,
   type SpotifyNamePattern,
-  type SpotifyOptions,
-  type SpotifyProviderId
+  type SpotifyOptions
 } from '@shared/spotify'
 
 const SELECT =
@@ -37,11 +34,13 @@ function Section({ title, children }: { title: string; children: ReactNode }): R
     )
   }
   return (
-    <section className="flex flex-col">
-      <h3 className="pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+    <section className="flex flex-col gap-1.5">
+      <h3 className="ps-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
         {title}
       </h3>
-      <div className="divide-y-[0.5px] divide-border">{children}</div>
+      <div className="divide-y-[0.5px] divide-border rounded-xl border-[0.5px] border-border px-3">
+        {children}
+      </div>
     </section>
   )
 }
@@ -173,68 +172,22 @@ function TextField({
   )
 }
 
-const providerLabel = (id: SpotifyProviderId): string =>
-  id === 'youtube' ? 'YouTube' : id === 'server' ? t('Your server') : t('Your tool')
-
-/** The sources in the order they are tried. Server and tool are coming in a later version. */
-function Sources({
-  order,
-  change
-}: {
-  order: SpotifyOptions['providerOrder']
-  change: Change
-}): React.JSX.Element {
-  const enabledCount = order.filter((slot) => slot.enabled).length
-  const move = (at: number, to: number): void => {
-    const next = order.slice()
-    const [slot] = next.splice(at, 1)
-    next.splice(to, 0, slot)
-    change({ providerOrder: next })
-  }
-  const setEnabled = (at: number, enabled: boolean): void => {
-    change({
-      providerOrder: order.map((slot, i) => (i === at ? { ...slot, enabled } : slot))
-    })
-  }
+/** YouTube Music is the one source today. */
+function Sources(): React.JSX.Element {
   return (
     <>
-      {order.map((slot, at) => {
-        const later = slot.id !== 'youtube'
-        // At least one source stays on, or no track could ever be found.
-        const lockedOn = slot.enabled && enabledCount === 1
-        const name = providerLabel(slot.id)
-        return (
-          <Row key={slot.id} title={name} hint={later ? t('Coming soon') : undefined}>
-            <Checkbox
-              aria-label={t('Use {source}', { source: name })}
-              checked={slot.enabled}
-              disabled={later || lockedOn}
-              onCheckedChange={(checked) => setEnabled(at, checked)}
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('Move {source} up', { source: name })}
-              disabled={at === 0}
-              onClick={() => move(at, at - 1)}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('Move {source} down', { source: name })}
-              disabled={at === order.length - 1}
-              onClick={() => move(at, at + 1)}
-            >
-              <ArrowDown />
-            </Button>
-          </Row>
-        )
-      })}
+      <Row title={t('YouTube Music')} hint={t('Finds each track and downloads its audio')}>
+        <Badge variant="secondary">{t('Active')}</Badge>
+      </Row>
+      <p className="py-2.5 text-[11.5px] text-muted-foreground">
+        {t('More sources are coming: your own server or tool.')}
+      </p>
     </>
   )
 }
+
+const containerFormat = (container: SpotifyOptions['container']): 'original' | 'm4a' | 'mp3' =>
+  container === 'm4a' ? 'm4a' : container === 'mp3' ? 'mp3' : 'original'
 
 /** The Client ID is stored as-is; the secret is write-only: it is sent to main and never read back. */
 function SpotifyAppKey({
@@ -274,7 +227,7 @@ function SpotifyAppKey({
         <TextField
           label={t('Client ID')}
           value={clientId}
-          placeholder="0123456789abcdef"
+          placeholder={t('Paste your Client ID')}
           width="w-56"
           onSave={(value) =>
             change({ spotifyApp: { ...options.spotifyApp, clientId: value.trim() } })
@@ -357,6 +310,43 @@ export function SpotifyOptionsPanel({
 
   const body = options ? (
     <div className="flex flex-col gap-5">
+      <Section title={t('Format & quality')}>
+        <Row
+          title={t('Default format')}
+          hint={t('The add dialog starts with this and lets you change it for each download.')}
+        >
+          <ToggleGroup
+            aria-label={t('Default format')}
+            value={[containerFormat(options.container)]}
+            onValueChange={(values) => {
+              const value = values[0]
+              if (value)
+                change({ container: value === 'original' ? 'auto' : (value as 'm4a' | 'mp3') })
+            }}
+            size="sm"
+            spacing={0.5}
+            className="bg-secondary p-0.5"
+          >
+            <ToggleGroupItem value="original">{t('Original')}</ToggleGroupItem>
+            <ToggleGroupItem value="m4a">M4A</ToggleGroupItem>
+            <ToggleGroupItem value="mp3">MP3</ToggleGroupItem>
+          </ToggleGroup>
+        </Row>
+        {options.container === 'mp3' && (
+          <Row title={t('MP3 quality')} hint={t('Re-encoded from the original, for older players')}>
+            <Choice<string>
+              label={t('MP3 quality')}
+              value={String(options.mp3Bitrate)}
+              choices={SPOTIFY_MP3_BITRATES.map((kbps) => ({
+                value: String(kbps),
+                label: t('{kbps} kb/s', { kbps })
+              }))}
+              onChange={(value) => change({ mp3Bitrate: Number(value) as SpotifyMp3Bitrate })}
+            />
+          </Row>
+        )}
+      </Section>
+
       <Section title={t('Saving')}>
         <Row
           title={t('Download folder')}
@@ -398,20 +388,6 @@ export function SpotifyOptionsPanel({
             onChange={(namePattern) => change({ namePattern })}
           />
         </Row>
-        <Row title={t('Audio format')} hint={t('Only for lossless sources')}>
-          <Choice<SpotifyContainer>
-            label={t('Audio format')}
-            value={options.container}
-            choices={[
-              { value: 'auto', label: t('Automatic') },
-              { value: 'opus', label: 'Opus' },
-              { value: 'm4a', label: 'M4A' },
-              { value: 'mp3', label: 'MP3' },
-              { value: 'flac', label: 'FLAC', disabled: true }
-            ]}
-            onChange={(container) => change({ container })}
-          />
-        </Row>
         <Row title={t('Embed cover')} hint={t('Put the album picture inside each file')}>
           <Toggle
             label={t('Embed cover')}
@@ -428,39 +404,17 @@ export function SpotifyOptionsPanel({
         </Row>
       </Section>
 
-      <Section title={t('Sources')}>
-        <Sources order={options.providerOrder} change={change} />
-        <Row
-          title={t('Match strictness')}
-          hint={t('Strict accepts only close matches. Others are listed as no match.')}
-        >
-          <Choice<SpotifyOptions['matchStrictness']>
-            label={t('Match strictness')}
-            value={options.matchStrictness}
-            choices={[
-              { value: 'normal', label: t('Normal') },
-              { value: 'strict', label: t('Strict') }
-            ]}
-            onChange={(matchStrictness) => change({ matchStrictness })}
-          />
-        </Row>
-      </Section>
-
-      <Section title={t('Spotify app key')}>
-        <SpotifyAppKey options={options} change={change} />
-      </Section>
-
       <Section title={t('Duplicates')}>
         <Row
-          title={t('Track already in the library')}
+          title={t('Track already downloaded')}
           hint={t('What to do when a track was downloaded before')}
         >
           <Choice<SpotifyOptions['dedupe']>
-            label={t('Track already in the library')}
+            label={t('Track already downloaded')}
             value={options.dedupe}
             choices={[
-              { value: 'copy', label: t('Save a copy') },
-              { value: 'skip', label: t('Skip') },
+              { value: 'skip', label: t('Skip it (recommended)') },
+              { value: 'copy', label: t('Save another copy') },
               { value: 'download', label: t('Download again') }
             ]}
             onChange={(dedupe) => change({ dedupe })}
@@ -480,6 +434,49 @@ export function SpotifyOptionsPanel({
           />
         </Row>
       </Section>
+
+      <Section title={t('Matching')}>
+        <Row
+          title={t('Match strictness')}
+          hint={t('Strict accepts only close matches. Others are listed as no match.')}
+        >
+          <Choice<SpotifyOptions['matchStrictness']>
+            label={t('Match strictness')}
+            value={options.matchStrictness}
+            choices={[
+              { value: 'normal', label: t('Normal') },
+              { value: 'strict', label: t('Strict') }
+            ]}
+            onChange={(matchStrictness) => change({ matchStrictness })}
+          />
+        </Row>
+      </Section>
+
+      <Section title={t('Sources')}>
+        <Sources />
+      </Section>
+
+      <Collapsible>
+        <CollapsibleTrigger className="group/advanced flex w-full items-center justify-between rounded-md px-1 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          {t('Advanced')}
+          <CaretDown
+            aria-hidden
+            className="size-3.5 transition-transform group-data-[panel-open]/advanced:rotate-180"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="pt-1">
+            <Section title={t('Spotify app key')}>
+              <p className="py-2.5 text-[11.5px] text-muted-foreground">
+                {t(
+                  "Optional. Adds ISRC codes for exact matches and reads Spotify's own playlists."
+                )}
+              </p>
+              <SpotifyAppKey options={options} change={change} />
+            </Section>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   ) : (
     <div className="text-[13px] text-muted-foreground">{t('Loading…')}</div>
