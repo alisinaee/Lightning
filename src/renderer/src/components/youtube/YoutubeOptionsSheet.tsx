@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { FolderOpen, ArrowCounterClockwise as RotateCcw } from '@phosphor-icons/react'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -8,6 +8,7 @@ import { useYoutubeStore } from '../../store/useYoutubeStore'
 import { cn } from 'cn'
 import { t } from '@shared/i18n/react'
 import type { YoutubeOptions, YoutubeQuality } from '@shared/youtube'
+import { SettingsStyle } from '../settings/settingsStyle'
 
 const qualities = (): { value: YoutubeQuality; label: string }[] => [
   { value: 'best', label: t('Best available') },
@@ -24,10 +25,6 @@ const SELECT =
   'h-8 min-w-44 rounded-md border-[0.5px] border-input bg-[var(--input-bg)] px-2 text-[12.5px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 type Change = (part: Partial<YoutubeOptions>) => void
-
-/** On inside the Settings window: the panel then takes the same look as the other settings pages.
- * In the YouTube options sheet it stays off and keeps its own. */
-const SettingsStyle = createContext(false)
 
 function Section({ title, children }: { title: string; children: ReactNode }): React.JSX.Element {
   const settings = useContext(SettingsStyle)

@@ -7,7 +7,13 @@ import { Button } from '../ui/button'
 import { Row } from './SettingsControls'
 
 const kindLabel = (kind: ClipboardLinkKind): string =>
-  kind === 'file' ? t('File') : kind === 'youtube' ? 'YouTube' : 'Telegram'
+  kind === 'file'
+    ? t('File')
+    : kind === 'youtube'
+      ? 'YouTube'
+      : kind === 'spotify'
+        ? 'Spotify'
+        : 'Telegram'
 
 /** A switch row, the same as the other Settings pages'. */
 const Toggle = Row
@@ -55,6 +61,12 @@ export function ClipboardSettings({
         checked={prefs.clipboardYoutube}
         disabled={!tracking}
         onChange={(clipboardYoutube) => save({ clipboardYoutube })}
+      />
+      <Toggle
+        label="Spotify links"
+        checked={prefs.clipboardSpotify}
+        disabled={!tracking}
+        onChange={(clipboardSpotify) => save({ clipboardSpotify })}
       />
       <Toggle
         label="Telegram links"

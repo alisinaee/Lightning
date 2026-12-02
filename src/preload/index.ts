@@ -12,6 +12,15 @@ import type {
   YoutubeVideoMeta
 } from '../shared/youtube'
 import type {
+  SpotifyHold,
+  SpotifyJobSummary,
+  SpotifyOptions,
+  SpotifyProbeProgress,
+  SpotifyProbeResult,
+  SpotifyStartRequest,
+  SpotifyTrackPatch
+} from '../shared/spotify'
+import type {
   AppSettings,
   ClipboardHistoryEntry,
   DnsConfig,
@@ -98,6 +107,31 @@ const lightningApi = {
   youtubeRevealJob: (id: string): Promise<void> => invoke('youtubeRevealJob', id),
   youtubeOpenJob: (id: string): Promise<void> => invoke('youtubeOpenJob', id),
   youtubeGetOptions: (): Promise<YoutubeOptions> => invoke('youtubeGetOptions'),
+
+  spotifyStatus: () => invoke('spotifyStatus'),
+  spotifyProbe: (url: string) => invoke('spotifyProbe', url),
+  spotifyProbeCancel: (probeId: string) => invoke('spotifyProbeCancel', probeId),
+  spotifyProbeTracks: (probeId: string, from: number, count: number) =>
+    invoke('spotifyProbeTracks', probeId, from, count),
+  spotifyStart: (request: SpotifyStartRequest) => invoke('spotifyStart', request),
+  spotifyListJobs: () => invoke('spotifyListJobs'),
+  spotifyWatchJob: (jobId: string | null) => invoke('spotifyWatchJob', jobId),
+  spotifyPause: (jobIds: string[]) => invoke('spotifyPause', jobIds),
+  spotifyResume: (jobIds: string[]) => invoke('spotifyResume', jobIds),
+  spotifyCancel: (jobIds: string[]) => invoke('spotifyCancel', jobIds),
+  spotifyRetry: (jobId: string, indexes?: number[]) => invoke('spotifyRetry', jobId, indexes),
+  spotifyRemove: (jobIds: string[], options: { trashFiles: boolean }) =>
+    invoke('spotifyRemove', jobIds, options),
+  spotifyReveal: (jobId: string, index?: number) => invoke('spotifyReveal', jobId, index),
+  spotifyOpen: (jobId: string, index: number) => invoke('spotifyOpen', jobId, index),
+  spotifyExportM3u: (jobId: string) => invoke('spotifyExportM3u', jobId),
+  spotifyReleaseHold: () => invoke('spotifyReleaseHold'),
+  spotifyGetOptions: () => invoke('spotifyGetOptions'),
+  spotifySetOptions: (patch: Partial<SpotifyOptions>) => invoke('spotifySetOptions', patch),
+  spotifySetSecret: (which: 'spotifyApp' | 'server', value: string | null) =>
+    invoke('spotifySetSecret', which, value),
+  spotifyChooseFolder: (defaultPath?: string) => invoke('spotifyChooseFolder', defaultPath),
+  spotifyPickTool: () => invoke('spotifyPickTool'),
   youtubeSetOptions: (options: Partial<YoutubeOptions>): Promise<YoutubeOptions> =>
     invoke('youtubeSetOptions', options),
   youtubeChooseFolder: (defaultPath?: string): Promise<string | null> =>
@@ -210,6 +244,21 @@ const lightningApi = {
 
   onYoutubeJobUpdated: (callback: (job: YoutubeJob) => void): (() => void) =>
     subscribe('youtubeJobUpdated', callback),
+
+  onSpotifyProbeProgress: (callback: (progress: SpotifyProbeProgress) => void): (() => void) =>
+    subscribe('spotifyProbeProgress', callback),
+  onSpotifyProbeDone: (callback: (result: SpotifyProbeResult) => void): (() => void) =>
+    subscribe('spotifyProbeDone', callback),
+  /** A Spotify job's summary changed (throttled in main); tracks come only through patches. */
+  onSpotifyJobUpdated: (callback: (job: SpotifyJobSummary) => void): (() => void) =>
+    subscribe('spotifyJobUpdated', callback),
+  /** Changed track states of the job opened with spotifyWatchJob. */
+  onSpotifyTrackPatch: (callback: (patch: SpotifyTrackPatch) => void): (() => void) =>
+    subscribe('spotifyTrackPatch', callback),
+  onSpotifyHoldChanged: (callback: (hold: SpotifyHold | null) => void): (() => void) =>
+    subscribe('spotifyHoldChanged', callback),
+  onSpotifyJobRemoved: (callback: (jobId: string) => void): (() => void) =>
+    subscribe('spotifyJobRemoved', callback),
 
   /** What a Telegram sign-in needs or has reached. */
   onTdlLoginEvent: (callback: (sessionId: string, event: TdlLoginEvent) => void): (() => void) =>

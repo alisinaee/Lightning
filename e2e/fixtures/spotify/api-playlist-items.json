@@ -1,0 +1,350 @@
+{
+  "items": [
+    {
+      "added_at": "2026-12-01T13:11:28Z",
+      "is_local": false,
+      "item": {
+        "id": "PL01xxxxxxxxxxxxxxxxxx",
+        "name": "Song 1",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 1,
+        "disc_number": 1,
+        "duration_ms": 200001,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250001"
+        },
+        "is_local": false,
+        "type": "track"
+      },
+      "track": {
+        "id": "PL01xxxxxxxxxxxxxxxxxx",
+        "name": "Song 1",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 1,
+        "disc_number": 1,
+        "duration_ms": 200001,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250001"
+        },
+        "is_local": false,
+        "type": "track"
+      }
+    },
+    {
+      "added_at": "2026-12-01T13:11:28Z",
+      "is_local": false,
+      "item": {
+        "id": "PL02xxxxxxxxxxxxxxxxxx",
+        "name": "Song 2",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 2,
+        "disc_number": 1,
+        "duration_ms": 200002,
+        "explicit": true,
+        "external_ids": {
+          "isrc": "QZXXX250002"
+        },
+        "is_local": false,
+        "type": "track"
+      },
+      "track": {
+        "id": "PL02xxxxxxxxxxxxxxxxxx",
+        "name": "Song 2",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 2,
+        "disc_number": 1,
+        "duration_ms": 200002,
+        "explicit": true,
+        "external_ids": {
+          "isrc": "QZXXX250002"
+        },
+        "is_local": false,
+        "type": "track"
+      }
+    },
+    {
+      "added_at": "2026-12-01T13:11:28Z",
+      "is_local": false,
+      "item": {
+        "id": "PL03xxxxxxxxxxxxxxxxxx",
+        "name": "Song 3",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 3,
+        "disc_number": 1,
+        "duration_ms": 200003,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250003"
+        },
+        "is_local": false,
+        "type": "track"
+      },
+      "track": {
+        "id": "PL03xxxxxxxxxxxxxxxxxx",
+        "name": "Song 3",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 3,
+        "disc_number": 1,
+        "duration_ms": 200003,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250003"
+        },
+        "is_local": false,
+        "type": "track"
+      }
+    },
+    {
+      "added_at": "2026-12-01T13:11:28Z",
+      "is_local": false,
+      "item": {
+        "id": "PL04xxxxxxxxxxxxxxxxxx",
+        "name": "Song 4",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 4,
+        "disc_number": 1,
+        "duration_ms": 200004,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250004"
+        },
+        "is_local": false,
+        "type": "track"
+      },
+      "track": {
+        "id": "PL04xxxxxxxxxxxxxxxxxx",
+        "name": "Song 4",
+        "artists": [
+          {
+            "id": "aPlayd3ad",
+            "name": "Playd3ad"
+          }
+        ],
+        "album": {
+          "name": "heaven feels like miles away",
+          "release_date": "2025-06-20",
+          "images": [
+            {
+              "url": "https://i.scdn.co/image/ab67616d0000b273",
+              "width": 640,
+              "height": 640
+            },
+            {
+              "url": "https://i.scdn.co/image/ab67616d00001e02",
+              "width": 300,
+              "height": 300
+            }
+          ],
+          "artists": [
+            {
+              "id": "aPlayd3ad",
+              "name": "Playd3ad"
+            }
+          ]
+        },
+        "track_number": 4,
+        "disc_number": 1,
+        "duration_ms": 200004,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "QZXXX250004"
+        },
+        "is_local": false,
+        "type": "track"
+      }
+    }
+  ],
+  "total": 4,
+  "next": null
+}

@@ -1,0 +1,118 @@
+{
+  "props": {
+    "pageProps": {
+      "state": {
+        "data": {
+          "entity": {
+            "type": "playlist",
+            "name": "test",
+            "uri": "spotify:playlist:5lBTqUarIRNC2llyWGqdmy",
+            "id": "5lBTqUarIRNC2llyWGqdmy",
+            "title": "test",
+            "subtitle": "gafar",
+            "authors": null,
+            "coverArt": {
+              "sources": [
+                {
+                  "height": 640,
+                  "width": 640,
+                  "url": "https://mosaic.scdn.co/640/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208"
+                },
+                {
+                  "height": 300,
+                  "width": 300,
+                  "url": "https://mosaic.scdn.co/300/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208"
+                },
+                {
+                  "height": 60,
+                  "width": 60,
+                  "url": "https://mosaic.scdn.co/60/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208"
+                }
+              ]
+            },
+            "releaseDate": null,
+            "duration": 0,
+            "isPlayable": true,
+            "playabilityReason": "UNKNOWN",
+            "isExplicit": false,
+            "hasVideo": false,
+            "relatedEntityUri": "spotify:playlist:5lBTqUarIRNC2llyWGqdmy",
+            "trackList": [
+              {
+                "uri": "spotify:track:5toT3zt7rol3oSVvGHid8i",
+                "uid": "37082611b54f28ed",
+                "title": "blinds",
+                "subtitle": "Playd3ad",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 259125,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:4kBDDlh8PN6SRobI0uANK1",
+                "uid": "105fd468292a7cb1",
+                "title": "Move Me",
+                "subtitle": "Badflower",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 204029,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:4U5pJr6Y1pT2OvHkoHq4BQ",
+                "uid": "721b08ce870128b5",
+                "title": "Hole in the Sky (Pt. 3: The Promise)",
+                "subtitle": "RPWL",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 192813,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:2t0wwvR15fc3K1ey8OiOaN",
+                "uid": "f0f348c46a8ed8d9",
+                "title": "Selfless",
+                "subtitle": "The Strokes",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 222093,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              }
+            ],
+            "attributes": [],
+            "format": "",
+            "visualIdentity": {
+              "image": [
+                {
+                  "url": "https://mosaic.scdn.co/300/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208",
+                  "maxHeight": 0,
+                  "maxWidth": 0
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

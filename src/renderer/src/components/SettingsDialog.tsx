@@ -8,6 +8,7 @@ import type { LanguageSetting } from '@shared/i18n'
 import { applyGlass } from '../utils/syncSettings'
 import { useAppStore } from '../store/useAppStore'
 import { YoutubeOptionsPanel } from './youtube/YoutubeOptionsSheet'
+import { SpotifyOptionsPanel } from './spotify/SpotifyOptionsSheet'
 import {
   Bell,
   CalendarBlank,
@@ -23,6 +24,7 @@ import {
   Rows,
   ShieldCheck,
   SlidersHorizontal,
+  SpotifyLogo,
   WifiHigh,
   X,
   YoutubeLogo
@@ -53,6 +55,7 @@ const PAGES = [
   'Browser',
   'Telegram',
   'YouTube',
+  'Spotify',
   'Clipboard',
   'Interface',
   'Status bar'
@@ -71,6 +74,7 @@ const NAV: Record<(typeof PAGES)[number], { color: string; icon: React.ReactNode
   Browser: { color: '#32ade6', icon: <Globe /> },
   Telegram: { color: '#229ed9', icon: <TelegramIcon /> },
   YouTube: { color: '#e53935', icon: <YoutubeLogo /> },
+  Spotify: { color: '#1db954', icon: <SpotifyLogo /> },
   Clipboard: { color: '#ff9f0a', icon: <Clipboard /> },
   Interface: { color: '#636366', icon: <SlidersHorizontal /> },
   'Status bar': { color: '#30b0c7', icon: <Rows /> }
@@ -331,6 +335,14 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }): R
                 <span className="ios-label">{t('YouTube options')}</span>
                 <CaretRight className="size-4 text-muted-foreground rtl:-scale-x-100" />
               </button>
+              <button
+                type="button"
+                className="ios-row text-start"
+                onClick={() => setPage('Spotify')}
+              >
+                <span className="ios-label">{t('Spotify options')}</span>
+                <CaretRight className="size-4 text-muted-foreground rtl:-scale-x-100" />
+              </button>
               <div className="ios-title">{t('About')}</div>
               <div className="ios-row">
                 <span className="ios-label">
@@ -502,6 +514,12 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }): R
             <>
               <div className="ios-note !mx-0 !mt-0">{t('Used by every new YouTube download.')}</div>
               <YoutubeOptionsPanel settings />
+            </>
+          )}
+          {page === 'Spotify' && (
+            <>
+              <div className="ios-note !mx-0 !mt-0">{t('Used by every new Spotify download.')}</div>
+              <SpotifyOptionsPanel settings />
             </>
           )}
           {page === 'Telegram' && (

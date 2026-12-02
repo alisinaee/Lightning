@@ -1,0 +1,28 @@
+{
+  "tracks": [
+    {
+      "id": "AL1yyyyyyyyyyyyyyyyyyy",
+      "external_ids": {
+        "isrc": "USXXX1200001"
+      }
+    },
+    {
+      "id": "AL2yyyyyyyyyyyyyyyyyyy",
+      "external_ids": {
+        "isrc": "USXXX1200002"
+      }
+    },
+    {
+      "id": "AL3yyyyyyyyyyyyyyyyyyy",
+      "external_ids": {
+        "isrc": "USXXX1200003"
+      }
+    },
+    {
+      "id": "AL4yyyyyyyyyyyyyyyyyyy",
+      "external_ids": {
+        "isrc": "USXXX1200004"
+      }
+    }
+  ]
+}

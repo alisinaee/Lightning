@@ -106,11 +106,27 @@ export async function loadYoutubeOptions(): Promise<YoutubeOptions> {
 }
 
 /** Applies a partial change and returns the full saved options. */
+const savedListeners = new Set<(options: YoutubeOptions) => void>()
+
+/** Calls `listener` after every save of the YouTube options (the Spotify section lifts its sign-in
+ * hold). Returns a function that stops it. */
+export function onYoutubeOptionsSaved(listener: (options: YoutubeOptions) => void): () => void {
+  savedListeners.add(listener)
+  return () => savedListeners.delete(listener)
+}
+
 export async function saveYoutubeOptions(change: Partial<YoutubeOptions>): Promise<YoutubeOptions> {
   let saved = DEFAULT_YOUTUBE_OPTIONS
   await updateJson(FILE(), (current) => {
     saved = clean({ ...clean(current), ...change })
     return saved
   })
+  for (const listener of savedListeners) {
+    try {
+      listener(saved)
+    } catch {
+      // A listener must never fail a save.
+    }
+  }
   return saved
 }

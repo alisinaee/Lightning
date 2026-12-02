@@ -1,0 +1,364 @@
+{
+  "data": {
+    "playlistV2": {
+      "__typename": "Playlist",
+      "content": {
+        "__typename": "PlaylistItemsPage",
+        "items": [
+          {
+            "addedAt": {
+              "isoString": "2026-12-01T13:11:28Z"
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "albumOfTrack": {
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "Playd3ad"
+                        },
+                        "uri": "spotify:artist:4tMwfyckIsnzmaTcZtsFSo"
+                      }
+                    ]
+                  },
+                  "coverArt": {
+                    "sources": [
+                      {
+                        "height": 300,
+                        "url": "https://i.scdn.co/image/ab67616d00001e02ee4da8f67fbb1ee6a656f208",
+                        "width": 300
+                      },
+                      {
+                        "height": 64,
+                        "url": "https://i.scdn.co/image/ab67616d00004851ee4da8f67fbb1ee6a656f208",
+                        "width": 64
+                      },
+                      {
+                        "height": 640,
+                        "url": "https://i.scdn.co/image/ab67616d0000b273ee4da8f67fbb1ee6a656f208",
+                        "width": 640
+                      }
+                    ]
+                  },
+                  "date": {
+                    "isoString": "2025-06-20T00:00:00Z",
+                    "precision": "DAY"
+                  },
+                  "name": "heaven feels like miles away",
+                  "uri": "spotify:album:786sGDdYocEGVAjGDA2qCN"
+                },
+                "artists": {
+                  "items": [
+                    {
+                      "profile": {
+                        "name": "Playd3ad"
+                      },
+                      "uri": "spotify:artist:4tMwfyckIsnzmaTcZtsFSo"
+                    }
+                  ]
+                },
+                "contentRating": {
+                  "label": "NONE"
+                },
+                "discNumber": 1,
+                "trackDuration": {
+                  "totalMilliseconds": 259125
+                },
+                "mediaType": "AUDIO",
+                "name": "blinds",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                },
+                "playcount": "369445",
+                "trackNumber": 6,
+                "uri": "spotify:track:5toT3zt7rol3oSVvGHid8i"
+              }
+            },
+            "uid": "37082611b54f28ed"
+          },
+          {
+            "addedAt": {
+              "isoString": "2026-12-01T13:11:33Z"
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "albumOfTrack": {
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "Badflower"
+                        },
+                        "uri": "spotify:artist:3T55D3LMiygE9eSKFpiAye"
+                      }
+                    ]
+                  },
+                  "coverArt": {
+                    "sources": [
+                      {
+                        "height": 300,
+                        "url": "https://i.scdn.co/image/ab67616d00001e02135225748a8351f85e4c337f",
+                        "width": 300
+                      },
+                      {
+                        "height": 64,
+                        "url": "https://i.scdn.co/image/ab67616d00004851135225748a8351f85e4c337f",
+                        "width": 64
+                      },
+                      {
+                        "height": 640,
+                        "url": "https://i.scdn.co/image/ab67616d0000b273135225748a8351f85e4c337f",
+                        "width": 640
+                      }
+                    ]
+                  },
+                  "date": {
+                    "isoString": "2020-02-21T00:00:00Z",
+                    "precision": "DAY"
+                  },
+                  "name": "Move Me",
+                  "uri": "spotify:album:20MqEOdlfbAXavIkDQ8ZOz"
+                },
+                "artists": {
+                  "items": [
+                    {
+                      "profile": {
+                        "name": "Badflower"
+                      },
+                      "uri": "spotify:artist:3T55D3LMiygE9eSKFpiAye"
+                    }
+                  ]
+                },
+                "contentRating": {
+                  "label": "NONE"
+                },
+                "discNumber": 1,
+                "trackDuration": {
+                  "totalMilliseconds": 204029
+                },
+                "mediaType": "AUDIO",
+                "name": "Move Me",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                },
+                "playcount": "19121312",
+                "trackNumber": 1,
+                "uri": "spotify:track:4kBDDlh8PN6SRobI0uANK1"
+              }
+            },
+            "uid": "105fd468292a7cb1"
+          },
+          {
+            "addedAt": {
+              "isoString": "2026-12-01T13:11:41Z"
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "albumOfTrack": {
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "RPWL"
+                        },
+                        "uri": "spotify:artist:6W3jf0DMjNFxW2uyeGzOhJ"
+                      }
+                    ]
+                  },
+                  "coverArt": {
+                    "sources": [
+                      {
+                        "height": 300,
+                        "url": "https://i.scdn.co/image/ab67616d00001e0215fa7891af34f599d11aa9f4",
+                        "width": 300
+                      },
+                      {
+                        "height": 64,
+                        "url": "https://i.scdn.co/image/ab67616d0000485115fa7891af34f599d11aa9f4",
+                        "width": 64
+                      },
+                      {
+                        "height": 640,
+                        "url": "https://i.scdn.co/image/ab67616d0000b27315fa7891af34f599d11aa9f4",
+                        "width": 640
+                      }
+                    ]
+                  },
+                  "date": {
+                    "isoString": "2000-01-01T00:00:00Z",
+                    "precision": "YEAR"
+                  },
+                  "name": "God Has Failed",
+                  "uri": "spotify:album:02x3ZYMMigbHeF54GfRLcb"
+                },
+                "artists": {
+                  "items": [
+                    {
+                      "profile": {
+                        "name": "RPWL"
+                      },
+                      "uri": "spotify:artist:6W3jf0DMjNFxW2uyeGzOhJ"
+                    }
+                  ]
+                },
+                "contentRating": {
+                  "label": "NONE"
+                },
+                "discNumber": 1,
+                "trackDuration": {
+                  "totalMilliseconds": 192813
+                },
+                "mediaType": "AUDIO",
+                "name": "Hole in the Sky (Pt. 3: The Promise)",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                },
+                "playcount": "2782279",
+                "trackNumber": 10,
+                "uri": "spotify:track:4U5pJr6Y1pT2OvHkoHq4BQ"
+              }
+            },
+            "uid": "721b08ce870128b5"
+          },
+          {
+            "addedAt": {
+              "isoString": "2026-12-01T13:11:48Z"
+            },
+            "attributes": [],
+            "itemV2": {
+              "__typename": "TrackResponseWrapper",
+              "data": {
+                "__typename": "Track",
+                "albumOfTrack": {
+                  "artists": {
+                    "items": [
+                      {
+                        "profile": {
+                          "name": "The Strokes"
+                        },
+                        "uri": "spotify:artist:0epOFNiUfyON9EYx7Tpr6V"
+                      }
+                    ]
+                  },
+                  "coverArt": {
+                    "sources": [
+                      {
+                        "height": 300,
+                        "url": "https://i.scdn.co/image/ab67616d00001e02e3f1ba3de4659708c25d0f39",
+                        "width": 300
+                      },
+                      {
+                        "height": 64,
+                        "url": "https://i.scdn.co/image/ab67616d00004851e3f1ba3de4659708c25d0f39",
+                        "width": 64
+                      },
+                      {
+                        "height": 640,
+                        "url": "https://i.scdn.co/image/ab67616d0000b273e3f1ba3de4659708c25d0f39",
+                        "width": 640
+                      }
+                    ]
+                  },
+                  "date": {
+                    "isoString": "2020-04-10T00:00:00Z",
+                    "precision": "DAY"
+                  },
+                  "name": "The New Abnormal",
+                  "uri": "spotify:album:2xkZV2Hl1Omi8rk2D7t5lN"
+                },
+                "artists": {
+                  "items": [
+                    {
+                      "profile": {
+                        "name": "The Strokes"
+                      },
+                      "uri": "spotify:artist:0epOFNiUfyON9EYx7Tpr6V"
+                    }
+                  ]
+                },
+                "contentRating": {
+                  "label": "NONE"
+                },
+                "discNumber": 1,
+                "trackDuration": {
+                  "totalMilliseconds": 222093
+                },
+                "mediaType": "AUDIO",
+                "name": "Selfless",
+                "playability": {
+                  "playable": true,
+                  "reason": "PLAYABLE"
+                },
+                "playcount": "349825640",
+                "trackNumber": 2,
+                "uri": "spotify:track:2t0wwvR15fc3K1ey8OiOaN"
+              }
+            },
+            "uid": "f0f348c46a8ed8d9"
+          }
+        ],
+        "pagingInfo": {
+          "limit": 343,
+          "offset": 0
+        },
+        "totalCount": 4
+      },
+      "abuseReportingEnabled": true,
+      "attributes": [],
+      "basePermission": "VIEWER",
+      "description": "",
+      "followers": 0,
+      "following": false,
+      "format": "",
+      "images": {
+        "items": [
+          {
+            "sources": [
+              {
+                "height": 640,
+                "url": "https://mosaic.scdn.co/640/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208",
+                "width": 640
+              },
+              {
+                "height": 300,
+                "url": "https://mosaic.scdn.co/300/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208",
+                "width": 300
+              },
+              {
+                "height": 60,
+                "url": "https://mosaic.scdn.co/60/ab67616d00001e02135225748a8351f85e4c337fab67616d00001e0215fa7891af34f599d11aa9f4ab67616d00001e02e3f1ba3de4659708c25d0f39ab67616d00001e02ee4da8f67fbb1ee6a656f208",
+                "width": 60
+              }
+            ]
+          }
+        ]
+      },
+      "name": "test",
+      "ownerV2": {
+        "data": {
+          "__typename": "User",
+          "avatar": null,
+          "name": "gafar",
+          "socialHandle": null,
+          "uri": "spotify:user:31frxxkrxqw2cpscitgil3pbmfhe",
+          "username": "31frxxkrxqw2cpscitgil3pbmfhe"
+        }
+      },
+      "revisionId": "AAAABpM/djxdZnotYlPoX79FhXyFGdZh",
+      "uri": "spotify:playlist:5lBTqUarIRNC2llyWGqdmy"
+    }
+  }
+}

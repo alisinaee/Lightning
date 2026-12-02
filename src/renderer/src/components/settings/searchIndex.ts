@@ -33,6 +33,11 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { page: 'General', label: 'YouTube options', keywords: ['video', 'yt-dlp'] },
   {
     page: 'General',
+    label: 'Spotify options',
+    keywords: ['music', 'isrc', 'client id', 'm3u', 'playlist', 'album', 'lossless']
+  },
+  {
+    page: 'General',
     label: 'About',
     keywords: ['version', 'update', 'check for updates', 'release']
   },
@@ -181,6 +186,65 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     label: 'YouTube',
     keywords: ['video', 'quality', 'format', 'cookies', 'folder', 'subtitles']
   },
+  // Spotify
+  {
+    page: 'Spotify',
+    label: 'Spotify',
+    keywords: ['music', 'track', 'album', 'playlist', 'isrc', 'client id', 'm3u', 'lossless']
+  },
+  {
+    page: 'Spotify',
+    label: 'Download folder',
+    keywords: ['folder', 'save to', 'destination', 'location']
+  },
+  {
+    page: 'Spotify',
+    label: 'Folder per playlist or album',
+    keywords: ['album', 'playlist', 'collection', 'folder']
+  },
+  { page: 'Spotify', label: 'File name', keywords: ['name', 'pattern', 'template', 'title'] },
+  {
+    page: 'Spotify',
+    label: 'Audio format',
+    keywords: ['container', 'flac', 'opus', 'm4a', 'mp3', 'lossless', 'codec']
+  },
+  {
+    page: 'Spotify',
+    label: 'Embed cover',
+    keywords: ['artwork', 'picture', 'image', 'album art', 'tags']
+  },
+  {
+    page: 'Spotify',
+    label: 'Playlist file (.m3u8)',
+    keywords: ['m3u', 'm3u8', 'playlist']
+  },
+  { page: 'Spotify', label: 'Sources', keywords: ['provider', 'youtube', 'order', 'server'] },
+  {
+    page: 'Spotify',
+    label: 'Match strictness',
+    keywords: ['match', 'strict', 'isrc', 'accuracy', 'wrong']
+  },
+  {
+    page: 'Spotify',
+    label: 'Spotify app key',
+    keywords: ['client id', 'client secret', 'isrc', 'api', 'developer', 'key']
+  },
+  {
+    page: 'Spotify',
+    label: 'Client ID',
+    keywords: ['spotify app', 'api', 'developer', 'key']
+  },
+  { page: 'Spotify', label: 'Client secret', keywords: ['api key', 'secret', 'developer'] },
+  {
+    page: 'Spotify',
+    label: 'Track already in the library',
+    keywords: ['duplicate', 'skip', 'copy', 'again']
+  },
+  {
+    page: 'Spotify',
+    label: 'Tracks at once',
+    keywords: ['speed', 'concurrency', 'parallel', 'concurrent', 'simultaneous']
+  },
   // Clipboard
   {
     page: 'Clipboard',
@@ -190,6 +254,11 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { page: 'Clipboard', label: 'File links', keywords: ['clipboard', 'zip', 'magnet', 'torrent'] },
   { page: 'Clipboard', label: 'YouTube links', keywords: ['clipboard', 'video'] },
   { page: 'Clipboard', label: 'Telegram links', keywords: ['clipboard', 'message'] },
+  {
+    page: 'Clipboard',
+    label: 'Spotify links',
+    keywords: ['clipboard', 'music', 'track', 'album', 'playlist']
+  },
   {
     page: 'Clipboard',
     label: 'Only while Lightning is in the background',

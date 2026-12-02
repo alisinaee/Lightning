@@ -3,7 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { RequestExtras } from '../shared/types'
 import { sanitizeExtras } from '../shared/requestHeaders'
 import { redactUrl } from '../shared/urlTools'
-import { isStreamUrl, isYoutubeUrl } from '../shared/youtube'
+import { isVideoUrl } from '../shared/youtube'
+import { isSpotifyUrl } from '../shared/spotify'
 import { log } from './logger'
 
 let bundledExtensionVersion: Promise<string | null> | null = null
@@ -55,6 +56,8 @@ export interface LocalApiDeps {
   onVideo: (body: Record<string, unknown>) => Promise<boolean>
   /** Video pages the extension's select mode picked: each starts a YouTube download. */
   onVideoBatch: (body: Record<string, unknown>) => Promise<number>
+  /** A Spotify link the extension sent: it opens the Spotify section's Add dialog. */
+  onSpotify: (url: string) => void
   /** The text on the system clipboard (the links the person copied). */
   readClipboard: () => Promise<string>
   /** What Lightning wants from the extension now: it asks every half minute. */
@@ -285,11 +288,16 @@ export class LocalApi {
       if (!body || !/^(https?:\/\/[^\s]+|magnet:\?[^\s]+)$/i.test(url) || url.length > 8192) {
         return this.send(res, 400, { error: 'url' }, origin)
       }
-      // One browser action for every link: a YouTube page, or a playlist or stream (.m3u8, .mpd), goes
+      // One browser action for every link: a YouTube or TikTok page, or a playlist or stream (.m3u8, .mpd), goes
       // to the video downloader by itself; anything else lands in the Add dialog for the person to start.
-      if ((isYoutubeUrl(url) || isStreamUrl(url)) && (await this.deps.onVideo({ ...body, url }))) {
+      if (isVideoUrl(url) && (await this.deps.onVideo({ ...body, url }))) {
         log.info('action', 'video link from the browser', { url: redactUrl(url) })
         return this.send(res, 200, { ok: true, route: 'youtube' }, origin)
+      }
+      if (isSpotifyUrl(url)) {
+        log.info('action', 'spotify link from the browser', { url: redactUrl(url) })
+        this.deps.onSpotify(url)
+        return this.send(res, 200, { ok: true, route: 'spotify' }, origin)
       }
       log.info('action', 'link from the browser', { url: redactUrl(url) })
       this.deps.onAdd(url, sanitizeExtras(body))

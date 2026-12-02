@@ -1,0 +1,94 @@
+{
+  "id": "4aawyAB9vmqN3uQ7FjRGTy",
+  "name": "Global Warming",
+  "artists": [
+    {
+      "id": "aPitbull",
+      "name": "Pitbull"
+    }
+  ],
+  "images": [
+    {
+      "url": "https://i.scdn.co/image/ab67616d0000b273",
+      "width": 640,
+      "height": 640
+    },
+    {
+      "url": "https://i.scdn.co/image/ab67616d00001e02",
+      "width": 300,
+      "height": 300
+    }
+  ],
+  "release_date": "2012-11-16",
+  "total_tracks": 4,
+  "tracks": {
+    "items": [
+      {
+        "id": "AL1yyyyyyyyyyyyyyyyyyy",
+        "name": "One",
+        "artists": [
+          {
+            "id": "aPitbull",
+            "name": "Pitbull"
+          }
+        ],
+        "track_number": 1,
+        "disc_number": 1,
+        "duration_ms": 180001,
+        "explicit": false,
+        "is_local": false,
+        "type": "track"
+      },
+      {
+        "id": "AL2yyyyyyyyyyyyyyyyyyy",
+        "name": "Two",
+        "artists": [
+          {
+            "id": "aPitbull",
+            "name": "Pitbull"
+          }
+        ],
+        "track_number": 2,
+        "disc_number": 1,
+        "duration_ms": 180002,
+        "explicit": false,
+        "is_local": false,
+        "type": "track"
+      },
+      {
+        "id": "AL3yyyyyyyyyyyyyyyyyyy",
+        "name": "Three",
+        "artists": [
+          {
+            "id": "aPitbull",
+            "name": "Pitbull"
+          }
+        ],
+        "track_number": 1,
+        "disc_number": 2,
+        "duration_ms": 180003,
+        "explicit": false,
+        "is_local": false,
+        "type": "track"
+      },
+      {
+        "id": "AL4yyyyyyyyyyyyyyyyyyy",
+        "name": "Four",
+        "artists": [
+          {
+            "id": "aPitbull",
+            "name": "Pitbull"
+          }
+        ],
+        "track_number": 2,
+        "disc_number": 2,
+        "duration_ms": 180004,
+        "explicit": false,
+        "is_local": false,
+        "type": "track"
+      }
+    ],
+    "total": 4,
+    "next": null
+  }
+}

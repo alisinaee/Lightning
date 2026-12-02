@@ -1,0 +1,106 @@
+{
+  "data": {
+    "trackUnion": {
+      "__typename": "Track",
+      "contentRating": {
+        "label": "NONE"
+      },
+      "contentRatingV2": null,
+      "duration": {
+        "totalMilliseconds": 144927
+      },
+      "id": "7pAjIWsm6hN0WGttf9KU1B",
+      "mediaType": "AUDIO",
+      "name": "Soul",
+      "playability": {
+        "playable": true,
+        "reason": "PLAYABLE"
+      },
+      "playcount": "213929",
+      "saved": false,
+      "trackNumber": 1,
+      "uri": "spotify:track:7pAjIWsm6hN0WGttf9KU1B",
+      "albumOfTrack": {
+        "courtesyLine": "",
+        "id": "0WksyrfzvG3AqxsdPM6w5u",
+        "date": {
+          "isoString": "2025-12-26T00:00:00Z",
+          "precision": "DAY",
+          "year": 2025
+        },
+        "name": "Soul",
+        "playability": {
+          "playable": true
+        },
+        "tracks": {
+          "items": [
+            {
+              "track": {
+                "trackNumber": 1,
+                "uri": "spotify:track:7pAjIWsm6hN0WGttf9KU1B"
+              }
+            }
+          ],
+          "totalCount": 1
+        },
+        "type": "SINGLE",
+        "uri": "spotify:album:0WksyrfzvG3AqxsdPM6w5u",
+        "coverArt": {
+          "sources": [
+            {
+              "height": 300,
+              "url": "https://i.scdn.co/image/ab67616d00001e028c55418c822b378adf53fa7d",
+              "width": 300
+            },
+            {
+              "height": 64,
+              "url": "https://i.scdn.co/image/ab67616d000048518c55418c822b378adf53fa7d",
+              "width": 64
+            },
+            {
+              "height": 640,
+              "url": "https://i.scdn.co/image/ab67616d0000b2738c55418c822b378adf53fa7d",
+              "width": 640
+            }
+          ]
+        }
+      },
+      "firstArtist": {
+        "items": [
+          {
+            "id": "4qmdXZqpRXlpvIDB46qKIa",
+            "profile": {
+              "name": "Mari Sarg"
+            },
+            "uri": "spotify:artist:4qmdXZqpRXlpvIDB46qKIa",
+            "visuals": {
+              "avatarImage": {
+                "sources": [
+                  {
+                    "height": 640,
+                    "url": "https://i.scdn.co/image/ab67616d0000b2731faf16e847b1b4b0e7d21de0",
+                    "width": 640
+                  },
+                  {
+                    "height": 64,
+                    "url": "https://i.scdn.co/image/ab67616d0000485147f45ccaaa207aea35cac0c2",
+                    "width": 64
+                  },
+                  {
+                    "height": 300,
+                    "url": "https://i.scdn.co/image/ab67616d00001e021faf16e847b1b4b0e7d21de0",
+                    "width": 300
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "totalCount": 1
+      },
+      "otherArtists": {
+        "items": []
+      }
+    }
+  }
+}

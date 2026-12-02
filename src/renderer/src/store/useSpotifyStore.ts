@@ -1,0 +1,210 @@
+import { create } from 'zustand'
+import {
+  isActiveSpotifyJob,
+  isFailedSpotifyJob,
+  isFinishedSpotifyJob,
+  needsAttention,
+  type SpotifyHold,
+  type SpotifyJobSummary,
+  type SpotifyOptions,
+  type SpotifyStatus,
+  type SpotifyTrackMeta,
+  type SpotifyTrackPatch,
+  type SpotifyTrackState
+} from '@shared/spotify'
+
+export type SpotifyJobFilter = 'all' | 'active' | 'finished' | 'failed' | 'attention'
+
+export interface SpotifyWatched {
+  jobId: string
+  tracks: SpotifyTrackMeta[]
+  states: SpotifyTrackState[]
+  /** state index (SpotifyTrackState.i) → position in `states`, for patches. */
+  position: Map<number, number>
+}
+
+interface SpotifyStore {
+  status: SpotifyStatus | null
+  summaries: Record<string, SpotifyJobSummary>
+  /** Job ids, newest first. */
+  order: string[]
+  /** The one expanded job, with its tracks. */
+  watched: SpotifyWatched | null
+  hold: SpotifyHold | null
+  filter: SpotifyJobFilter
+  search: string
+  selected: Set<string>
+  options: SpotifyOptions | null
+  addDialog: { open: boolean; url?: string }
+  optionsOpen: boolean
+
+  refreshStatus: () => Promise<void>
+  loadJobs: () => Promise<void>
+  setSummary: (job: SpotifyJobSummary) => void
+  dropJob: (jobId: string) => void
+  /** Expands a job (null collapses): its tracks load, and patches for it start. */
+  watch: (jobId: string | null) => Promise<void>
+  applyPatch: (patch: SpotifyTrackPatch) => void
+  setHold: (hold: SpotifyHold | null) => void
+  setFilter: (filter: SpotifyJobFilter) => void
+  setSearch: (search: string) => void
+  setSelected: (next: Set<string>) => void
+  loadOptions: () => Promise<void>
+  saveOptions: (patch: Partial<SpotifyOptions>) => Promise<void>
+  openAdd: (url?: string) => void
+  closeAdd: () => void
+  setOptionsOpen: (open: boolean) => void
+
+  pause: (jobIds: string[]) => Promise<void>
+  resume: (jobIds: string[]) => Promise<void>
+  cancel: (jobIds: string[]) => Promise<void>
+  retry: (jobId: string, indexes?: number[]) => Promise<void>
+  remove: (jobIds: string[], trashFiles: boolean) => Promise<void>
+  releaseHold: () => Promise<void>
+}
+
+const positions = (states: SpotifyTrackState[]): Map<number, number> =>
+  new Map(states.map((state, at) => [state.i, at]))
+
+const sortOrder = (summaries: Record<string, SpotifyJobSummary>): string[] =>
+  Object.values(summaries)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((job) => job.id)
+
+export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
+  status: null,
+  summaries: {},
+  order: [],
+  watched: null,
+  hold: null,
+  filter: 'all',
+  search: '',
+  selected: new Set(),
+  options: null,
+  addDialog: { open: false },
+  optionsOpen: false,
+
+  refreshStatus: async () => {
+    const status = await window.lightning.spotifyStatus()
+    set({ status, hold: status.hold })
+  },
+
+  loadJobs: async () => {
+    const jobs = await window.lightning.spotifyListJobs()
+    const summaries = Object.fromEntries(jobs.map((job) => [job.id, job]))
+    const selected = new Set([...get().selected].filter((id) => id in summaries))
+    const watched = get().watched
+    set({
+      summaries,
+      order: sortOrder(summaries),
+      selected,
+      watched: watched && watched.jobId in summaries ? watched : null
+    })
+  },
+
+  setSummary: (job) => {
+    const known = job.id in get().summaries
+    const summaries = { ...get().summaries, [job.id]: job }
+    set(known ? { summaries } : { summaries, order: sortOrder(summaries) })
+  },
+
+  dropJob: (jobId) => {
+    if (!(jobId in get().summaries)) return
+    const summaries = { ...get().summaries }
+    delete summaries[jobId]
+    const selected = new Set(get().selected)
+    selected.delete(jobId)
+    const watched = get().watched?.jobId === jobId ? null : get().watched
+    set({ summaries, order: get().order.filter((id) => id !== jobId), selected, watched })
+  },
+
+  watch: async (jobId) => {
+    if (jobId === null) {
+      set({ watched: null })
+      await window.lightning.spotifyWatchJob(null)
+      return
+    }
+    const result = await window.lightning.spotifyWatchJob(jobId)
+    if (!result) return set({ watched: null })
+    set({
+      watched: {
+        jobId,
+        tracks: result.tracks,
+        states: result.states,
+        position: positions(result.states)
+      }
+    })
+  },
+
+  applyPatch: (patch) => {
+    const watched = get().watched
+    if (!watched || watched.jobId !== patch.jobId || patch.states.length === 0) return
+    const states = watched.states.slice()
+    for (const state of patch.states) {
+      const at = watched.position.get(state.i)
+      if (at !== undefined) states[at] = state
+    }
+    set({ watched: { ...watched, states } })
+  },
+
+  setHold: (hold) => set({ hold }),
+  setFilter: (filter) => set({ filter, selected: new Set() }),
+  setSearch: (search) => set({ search }),
+  setSelected: (selected) => set({ selected }),
+
+  loadOptions: async () => set({ options: await window.lightning.spotifyGetOptions() }),
+  saveOptions: async (patch) => set({ options: await window.lightning.spotifySetOptions(patch) }),
+
+  openAdd: (url) => set({ addDialog: { open: true, url } }),
+  closeAdd: () => set({ addDialog: { open: false } }),
+  setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
+
+  pause: (jobIds) => window.lightning.spotifyPause(jobIds),
+  resume: (jobIds) => window.lightning.spotifyResume(jobIds),
+  cancel: (jobIds) => window.lightning.spotifyCancel(jobIds),
+  retry: (jobId, indexes) => window.lightning.spotifyRetry(jobId, indexes),
+  remove: async (jobIds, trashFiles) => {
+    await window.lightning.spotifyRemove(jobIds, { trashFiles })
+    for (const id of jobIds) get().dropJob(id)
+  },
+  releaseHold: () => window.lightning.spotifyReleaseHold()
+}))
+
+const FILTERS: Record<SpotifyJobFilter, (job: SpotifyJobSummary) => boolean> = {
+  all: () => true,
+  active: isActiveSpotifyJob,
+  finished: isFinishedSpotifyJob,
+  failed: isFailedSpotifyJob,
+  attention: needsAttention
+}
+
+/** The jobs the list shows: the filter, then the search (title or owner), newest first. */
+export function visibleSpotifyJobs(
+  state: Pick<SpotifyStore, 'summaries' | 'order' | 'filter' | 'search'>
+): SpotifyJobSummary[] {
+  const query = state.search.trim().toLocaleLowerCase()
+  const test = FILTERS[state.filter]
+  return state.order
+    .map((id) => state.summaries[id])
+    .filter(
+      (job) =>
+        job &&
+        test(job) &&
+        (!query ||
+          job.title.toLocaleLowerCase().includes(query) ||
+          (job.owner ?? '').toLocaleLowerCase().includes(query))
+    )
+}
+
+export function spotifyFilterCounts(
+  summaries: Record<string, SpotifyJobSummary>
+): Record<SpotifyJobFilter, number> {
+  const jobs = Object.values(summaries)
+  return {
+    all: jobs.length,
+    active: jobs.filter(isActiveSpotifyJob).length,
+    finished: jobs.filter(isFinishedSpotifyJob).length,
+    failed: jobs.filter(isFailedSpotifyJob).length,
+    attention: jobs.filter(needsAttention).length
+  }
+}

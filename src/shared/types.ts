@@ -497,6 +497,8 @@ export interface AppPrefs {
   /** Track YouTube links (a sub-switch of clipboardTrack, like watchClipboard for files and
    * telegramWatchClipboard for Telegram). */
   clipboardYoutube?: boolean
+  /** Track Spotify links (a sub-switch of clipboardTrack, like clipboardYoutube). Off until the user turns it on. */
+  clipboardSpotify?: boolean
   /** Ask what to do (quit, sleep, shut down) when the last download finishes. */
   askWhenFinished?: boolean
   /** Auto sync: a finished download, YouTube video or Telegram file whose file is moved or deleted
@@ -571,6 +573,7 @@ export const DEFAULT_PREFS: ResolvedPrefs = {
   clipboardTrack: false,
   clipboardOnlyInBackground: true,
   clipboardYoutube: true,
+  clipboardSpotify: false,
   askWhenFinished: false,
   autoSyncFiles: true,
   warnDuplicates: true,
@@ -933,7 +936,7 @@ export interface ScanPageResult {
 }
 
 /** What kind of link the clipboard watcher noticed. */
-export type ClipboardLinkKind = 'file' | 'youtube' | 'telegram'
+export type ClipboardLinkKind = 'file' | 'youtube' | 'spotify' | 'telegram'
 
 /** One link the clipboard watcher noticed (Settings → Clipboard keeps the latest 50). */
 export interface ClipboardHistoryEntry {

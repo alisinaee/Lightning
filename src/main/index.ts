@@ -26,6 +26,7 @@ import dockIcon from '../../resources/icon-mac.png?asset'
 import { registerIpcHandlers } from './ipc/handlers'
 import { registerTelegramHandlers, type TelegramHandlers } from './ipc/telegramHandlers'
 import { registerYoutubeHandlers, type YoutubeHandlers } from './ipc/youtubeHandlers'
+import { registerSpotifyHandlers, type SpotifyHandlers } from './ipc/spotifyHandlers'
 import { getYoutubeStatus } from './youtube/binary'
 import { startYtDlpUpdater } from './youtube/updater'
 import { acceptedLink, linkFromArgs, offerLink } from './openLinks'
@@ -68,6 +69,7 @@ let mainWindow: BrowserWindow | null = null
 let downloadManager: DownloadManager | null = null
 let telegram: TelegramHandlers | null = null
 let youtube: YoutubeHandlers | null = null
+let spotify: SpotifyHandlers | null = null
 let quitAfterSuspending = false
 let quitting = false
 
@@ -359,6 +361,7 @@ app.whenReady().then(async () => {
   downloadManager = registerIpcHandlers(() => mainWindow)
   telegram = await registerTelegramHandlers(() => mainWindow)
   youtube = await registerYoutubeHandlers(() => mainWindow)
+  spotify = await registerSpotifyHandlers(() => mainWindow)
   // Keep yt-dlp current with YouTube's changes without waiting for a new app build.
   startYtDlpUpdater(async () => (await getYoutubeStatus()).version)
 
@@ -445,17 +448,20 @@ app.on('before-quit', (event) => {
   // Guarantee the process exits even if suspending hangs
   const forceQuitTimeout = setTimeout(exitForSure, 3000)
 
-  void Promise.all([downloadManager.suspendAll(), telegram?.dispose(), youtube?.dispose()]).finally(
-    () => {
-      clearTimeout(forceQuitTimeout)
-      quitAfterSuspending = true
-      log.info('app', 'quit')
-      // Everything is saved: a Lightning opened while this one is still closing down (Quit, then
-      // the Dock at once, or macOS's Quit & Reopen) may start, instead of finding the lock held
-      // and leaving without a window.
-      exitForSure()
-    }
-  )
+  void Promise.all([
+    downloadManager.suspendAll(),
+    telegram?.dispose(),
+    youtube?.dispose(),
+    spotify?.dispose()
+  ]).finally(() => {
+    clearTimeout(forceQuitTimeout)
+    quitAfterSuspending = true
+    log.info('app', 'quit')
+    // Everything is saved: a Lightning opened while this one is still closing down (Quit, then
+    // the Dock at once, or macOS's Quit & Reopen) may start, instead of finding the lock held
+    // and leaving without a window.
+    exitForSure()
+  })
 })
 
 app.on('window-all-closed', () => {

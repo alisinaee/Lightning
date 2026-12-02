@@ -9,6 +9,14 @@ import type {
   YoutubeStatus,
   YoutubeVideoMeta
 } from './youtube'
+import type {
+  SpotifyJobSummary,
+  SpotifyOptions,
+  SpotifyStartRequest,
+  SpotifyStatus,
+  SpotifyTrackMeta,
+  SpotifyWatchResult
+} from './spotify'
 import type { LabPlanInfo, LabPlanRun, LabState } from './lab'
 import type {
   AppSettings,
@@ -35,7 +43,7 @@ import type {
 } from './types'
 
 /** The request/response half of the IPC surface (every IpcChannels entry except the
- * main->renderer push events, downloadUpdated, networksChanged, magnetStatus, historyChanged, groupsChanged, labEvent, settingsChanged, settingsRefresh, clipboardHistoryChanged, linkReceived, tdlJobUpdated and tdlLoginEvent) — one source of truth for
+ * main->renderer push events, downloadUpdated, networksChanged, magnetStatus, historyChanged, groupsChanged, labEvent, settingsChanged, settingsRefresh, clipboardHistoryChanged, linkReceived, tdlJobUpdated, tdlLoginEvent, youtubeJobUpdated and the spotify* push events) — one source of truth for
  * both lightningApi (preload) and registerIpcHandlers (main), so a signature drift between the two
  * is a compile error instead of a runtime one. */
 export interface IpcContract {
@@ -244,4 +252,41 @@ export interface IpcContract {
   /** Opens System Settings at a permission, with the drag panel over it. */
   guidePermission: { args: [kind: PermissionKind]; result: void }
   youtubeCancelOffer: { args: [id: string]; result: void }
+
+  /** Spotify downloads (main/spotify) */
+  spotifyStatus: { args: []; result: SpotifyStatus }
+  /** Starts reading a link; progress and the result arrive as spotifyProbeProgress / spotifyProbeDone. */
+  spotifyProbe: { args: [url: string]; result: { probeId: string } }
+  spotifyProbeCancel: { args: [probeId: string]; result: void }
+  /** A page of a probed collection's tracks (count ≤ 500), so 5,000 never cross in one message. */
+  spotifyProbeTracks: {
+    args: [probeId: string, from: number, count: number]
+    result: SpotifyTrackMeta[]
+  }
+  spotifyStart: {
+    args: [request: SpotifyStartRequest]
+    result: { jobId: string; warning?: string }
+  }
+  spotifyListJobs: { args: []; result: SpotifyJobSummary[] }
+  /** Opens one job's tracks (patches follow as spotifyTrackPatch); null closes it. */
+  spotifyWatchJob: { args: [jobId: string | null]; result: SpotifyWatchResult | null }
+  spotifyPause: { args: [jobIds: string[]]; result: void }
+  spotifyResume: { args: [jobIds: string[]]; result: void }
+  spotifyCancel: { args: [jobIds: string[]]; result: void }
+  /** Retries the given tracks, or every failed and no-match track. */
+  spotifyRetry: { args: [jobId: string, indexes?: number[]]; result: void }
+  spotifyRemove: { args: [jobIds: string[], options: { trashFiles: boolean }]; result: void }
+  spotifyReveal: { args: [jobId: string, index?: number]; result: boolean }
+  spotifyOpen: { args: [jobId: string, index: number]; result: boolean }
+  spotifyExportM3u: { args: [jobId: string]; result: string | null }
+  spotifyReleaseHold: { args: []; result: void }
+  spotifyGetOptions: { args: []; result: SpotifyOptions }
+  spotifySetOptions: { args: [patch: Partial<SpotifyOptions>]; result: SpotifyOptions }
+  /** Stores (or with null, forgets) a secret; the Spotify app key is tested first. */
+  spotifySetSecret: {
+    args: [which: 'spotifyApp' | 'server', value: string | null]
+    result: { ok: boolean; error?: string }
+  }
+  spotifyChooseFolder: { args: [defaultPath?: string]; result: string | null }
+  spotifyPickTool: { args: []; result: string | null }
 }

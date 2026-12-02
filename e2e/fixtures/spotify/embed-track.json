@@ -1,0 +1,56 @@
+{
+  "props": {
+    "pageProps": {
+      "state": {
+        "data": {
+          "entity": {
+            "type": "track",
+            "name": "Soul",
+            "uri": "spotify:track:7pAjIWsm6hN0WGttf9KU1B",
+            "id": "7pAjIWsm6hN0WGttf9KU1B",
+            "title": "Soul",
+            "artists": [
+              {
+                "name": "Mari Sarg",
+                "uri": "spotify:artist:4qmdXZqpRXlpvIDB46qKIa"
+              }
+            ],
+            "releaseDate": {
+              "isoString": "2025-12-26T00:00:00Z"
+            },
+            "duration": 144927,
+            "isPlayable": true,
+            "playabilityReason": "PLAYABLE",
+            "isExplicit": false,
+            "isNineteenPlus": false,
+            "contentRatings": {
+              "labels": []
+            },
+            "isMusicVideo": false,
+            "hasVideo": false,
+            "relatedEntityUri": "spotify:artist:4qmdXZqpRXlpvIDB46qKIa",
+            "visualIdentity": {
+              "image": [
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e028c55418c822b378adf53fa7d",
+                  "maxHeight": 300,
+                  "maxWidth": 300
+                },
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d000048518c55418c822b378adf53fa7d",
+                  "maxHeight": 64,
+                  "maxWidth": 64
+                },
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b2738c55418c822b378adf53fa7d",
+                  "maxHeight": 640,
+                  "maxWidth": 640
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

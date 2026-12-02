@@ -15,6 +15,11 @@ import {
 import { useMemo, useState } from 'react'
 import { useAppStore, type DownloadFilter } from '../store/useAppStore'
 import {
+  spotifyFilterCounts,
+  useSpotifyStore,
+  type SpotifyJobFilter
+} from '../store/useSpotifyStore'
+import {
   isActiveJob,
   isFailedJob,
   isFinishedJob,
@@ -30,6 +35,7 @@ import {
 } from '../store/useYoutubeStore'
 import { TelegramIcon } from './telegram/TelegramIcon'
 import { YoutubeIcon } from './youtube/YoutubeIcon'
+import { SpotifyIcon } from './spotify/SpotifyIcon'
 import { STATUSES } from './downloads/statusEntries'
 import { FileKindIcon } from './downloads/FileKindIcon'
 import { MEDIA_KINDS } from './telegram/telegramRowInfo'
@@ -157,6 +163,59 @@ const YOUTUBE_JOBS: {
   { value: 'finished', label: 'Finished', icon: CircleCheck, color: STATUS_STYLE.completed.color },
   { value: 'failed', label: 'Failed', icon: CircleAlert, color: STATUS_STYLE.failed.color }
 ]
+
+const SPOTIFY_JOBS: {
+  value: SpotifyJobFilter
+  label: string
+  icon: Icon
+  color: string
+}[] = [
+  { value: 'all', label: 'All', icon: Layers, color: 'var(--text-secondary)' },
+  {
+    value: 'active',
+    label: 'Active',
+    icon: ArrowDownToLine,
+    color: STATUS_STYLE.downloading.color
+  },
+  { value: 'finished', label: 'Finished', icon: CircleCheck, color: STATUS_STYLE.completed.color },
+  { value: 'failed', label: 'Failed', icon: CircleAlert, color: STATUS_STYLE.failed.color },
+  {
+    value: 'attention',
+    label: 'Needs attention',
+    icon: STATUS_STYLE.attention.icon,
+    color: STATUS_STYLE.attention.color
+  }
+]
+
+/** The Spotify entries, shown under its header while the Spotify section is open. */
+function SpotifyEntries({ collapsed }: { collapsed: boolean }): React.JSX.Element {
+  const summaries = useSpotifyStore((store) => store.summaries)
+  const filter = useSpotifyStore((store) => store.filter)
+  const setFilter = useSpotifyStore((store) => store.setFilter)
+  const counts = useMemo(() => spotifyFilterCounts(summaries), [summaries])
+  return (
+    <div className="contents">
+      {SPOTIFY_JOBS.map((entry) => {
+        const Icon = entry.icon
+        return (
+          <Item
+            key={entry.value}
+            label={t(entry.label)}
+            collapsed={collapsed}
+            active={filter === entry.value}
+            count={counts[entry.value]}
+            onClick={() => setFilter(entry.value)}
+          >
+            <span className={ICON_BOX}>
+              <Icon aria-hidden className="size-4" style={{ color: entry.color }} />
+            </span>
+            {!collapsed && <span className="min-w-0 flex-1 truncate">{t(entry.label)}</span>}
+          </Item>
+        )
+      })}
+    </div>
+  )
+}
 
 /** The Telegram entries, shown under its header while the Telegram section is open. */
 function TelegramEntries({ collapsed }: { collapsed: boolean }): React.JSX.Element {
@@ -352,13 +411,25 @@ export function AppSidebar(): React.JSX.Element {
   const youtubeActive = useYoutubeStore(
     (store) => Object.values(store.jobs).filter(isActiveYoutubeJob).length
   )
+  const spotifyActive = useSpotifyStore((store) => spotifyFilterCounts(store.summaries).active)
   const counts = useMemo(() => JSON.parse(countsKey) as ListCounts, [countsKey])
 
-  const sectionName = view.name === 'telegram' || view.name === 'youtube' ? view.name : 'downloads'
-  const sectionIndex = sectionName === 'downloads' ? 0 : sectionName === 'telegram' ? 1 : 2
-  const downloadsOpen = view.name !== 'telegram' && view.name !== 'youtube'
+  const sectionName =
+    view.name === 'telegram' || view.name === 'youtube' || view.name === 'spotify'
+      ? view.name
+      : 'downloads'
+  const sectionIndex =
+    sectionName === 'downloads'
+      ? 0
+      : sectionName === 'telegram'
+        ? 1
+        : sectionName === 'youtube'
+          ? 2
+          : 3
+  const downloadsOpen = sectionName === 'downloads'
   const telegramOpen = view.name === 'telegram'
   const youtubeOpen = view.name === 'youtube'
+  const spotifyOpen = view.name === 'spotify'
 
   const toggle = (): void => {
     const next = !collapsed
@@ -447,7 +518,7 @@ export function AppSidebar(): React.JSX.Element {
             aria-hidden
             className="pointer-events-none absolute start-0 top-0 h-8 rounded-lg bg-primary/10 transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             style={{
-              width: collapsed ? '100%' : 'calc((100% - 4px) / 3)',
+              width: collapsed ? '100%' : 'calc((100% - 6px) / 4)',
               transform: collapsed
                 ? `translateY(${sectionIndex * 34}px)`
                 : `translateX(calc(${rtl ? -sectionIndex : sectionIndex} * (100% + 2px)))`
@@ -478,6 +549,14 @@ export function AppSidebar(): React.JSX.Element {
                 count: youtubeActive,
                 icon: <YoutubeIcon className="size-4 text-red-500" />,
                 go: () => !youtubeOpen && setView({ name: 'youtube' })
+              },
+              {
+                label: 'Spotify',
+                color: '#1db954',
+                open: spotifyOpen,
+                count: spotifyActive,
+                icon: <SpotifyIcon className="size-4 text-[#1db954]" />,
+                go: () => !spotifyOpen && setView({ name: 'spotify' })
               }
             ] as const
           ).map((tab) => (
@@ -617,6 +696,7 @@ export function AppSidebar(): React.JSX.Element {
           )}
           {telegramOpen && <TelegramEntries collapsed={collapsed} />}
           {youtubeOpen && <YoutubeEntries collapsed={collapsed} />}
+          {spotifyOpen && <SpotifyEntries collapsed={collapsed} />}
         </div>
 
         <div className="flex-1" />

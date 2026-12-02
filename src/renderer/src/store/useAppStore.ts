@@ -124,6 +124,7 @@ export type View =
   /** The Telegram section; `kind` narrows it to one media group. */
   | { name: 'telegram'; kind: TgMediaKind | null }
   | { name: 'youtube' }
+  | { name: 'spotify' }
 
 interface AppStore {
   /** The connections the UI lists: never a VPN tunnel (those are one separate layer). */

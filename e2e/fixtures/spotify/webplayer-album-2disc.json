@@ -1,0 +1,246 @@
+{
+  "data": {
+    "albumUnion": {
+      "__typename": "Album",
+      "courtesyLine": "",
+      "date": {
+        "isoString": "2012-11-16T00:00:00Z",
+        "precision": "DAY"
+      },
+      "isPreRelease": false,
+      "label": "Mr.305/Polo Grounds Music/RCA Records",
+      "name": "Global Warming",
+      "playability": {
+        "playable": true,
+        "reason": "PLAYABLE"
+      },
+      "preReleaseEndDateTime": null,
+      "saved": false,
+      "tracksV2": {
+        "items": [
+          {
+            "track": {
+              "artists": {
+                "items": [
+                  {
+                    "profile": {
+                      "name": "Pitbull"
+                    },
+                    "uri": "spotify:artist:0TnOYISbd1XYRBk9myaseg"
+                  },
+                  {
+                    "profile": {
+                      "name": "Sensato"
+                    },
+                    "uri": "spotify:artist:7iJrDbKM5fEkGdm5kpjFzS"
+                  }
+                ]
+              },
+              "contentRating": {
+                "label": "EXPLICIT"
+              },
+              "discNumber": 1,
+              "duration": {
+                "totalMilliseconds": 85400
+              },
+              "mediaType": "AUDIO",
+              "name": "Global Warming (feat. Sensato)",
+              "playability": {
+                "playable": true
+              },
+              "playcount": "10840740",
+              "relinkingInformation": null,
+              "saved": false,
+              "trackNumber": 1,
+              "uri": "spotify:track:6OmhkSOpvYBokMKQxpIGx2"
+            },
+            "uid": "ad39a287db5dd9478e7e"
+          },
+          {
+            "track": {
+              "artists": {
+                "items": [
+                  {
+                    "profile": {
+                      "name": "Pitbull"
+                    },
+                    "uri": "spotify:artist:0TnOYISbd1XYRBk9myaseg"
+                  },
+                  {
+                    "profile": {
+                      "name": "TJR"
+                    },
+                    "uri": "spotify:artist:2L8yW8GIoirHEdeW4bWQXq"
+                  }
+                ]
+              },
+              "contentRating": {
+                "label": "NONE"
+              },
+              "discNumber": 1,
+              "duration": {
+                "totalMilliseconds": 206120
+              },
+              "mediaType": "AUDIO",
+              "name": "Don't Stop the Party (feat. TJR)",
+              "playability": {
+                "playable": true
+              },
+              "playcount": "305161885",
+              "relinkingInformation": null,
+              "saved": false,
+              "trackNumber": 2,
+              "uri": "spotify:track:2iblMMIgSznA464mNov7A8"
+            },
+            "uid": "d967f79ce019a074c54d"
+          },
+          {
+            "track": {
+              "artists": {
+                "items": [
+                  {
+                    "profile": {
+                      "name": "Pitbull"
+                    },
+                    "uri": "spotify:artist:0TnOYISbd1XYRBk9myaseg"
+                  },
+                  {
+                    "profile": {
+                      "name": "Christina Aguilera"
+                    },
+                    "uri": "spotify:artist:1l7ZsJRRS8wlW3WfJfPfNS"
+                  }
+                ]
+              },
+              "contentRating": {
+                "label": "NONE"
+              },
+              "discNumber": 2,
+              "duration": {
+                "totalMilliseconds": 229506
+              },
+              "mediaType": "AUDIO",
+              "name": "Feel This Moment (feat. Christina Aguilera)",
+              "playability": {
+                "playable": true
+              },
+              "playcount": "1206170161",
+              "relinkingInformation": null,
+              "saved": false,
+              "trackNumber": 1,
+              "uri": "spotify:track:4yOn1TEcfsKHUJCL2h1r8I"
+            },
+            "uid": "26b867023e8c67d17407"
+          },
+          {
+            "track": {
+              "artists": {
+                "items": [
+                  {
+                    "profile": {
+                      "name": "Pitbull"
+                    },
+                    "uri": "spotify:artist:0TnOYISbd1XYRBk9myaseg"
+                  }
+                ]
+              },
+              "contentRating": {
+                "label": "NONE"
+              },
+              "discNumber": 2,
+              "duration": {
+                "totalMilliseconds": 207440
+              },
+              "mediaType": "AUDIO",
+              "name": "Back in Time - featured in \"Men In Black 3\"",
+              "playability": {
+                "playable": true
+              },
+              "playcount": "119070952",
+              "relinkingInformation": null,
+              "saved": false,
+              "trackNumber": 2,
+              "uri": "spotify:track:7fmpKF0rLGPnP7kcQ5ZMm7"
+            },
+            "uid": "ccb0ef6a2ede7c9f6f8d"
+          }
+        ],
+        "totalCount": 4
+      },
+      "type": "ALBUM",
+      "uri": "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+      "artists": {
+        "items": [
+          {
+            "id": "0TnOYISbd1XYRBk9myaseg",
+            "profile": {
+              "name": "Pitbull"
+            },
+            "uri": "spotify:artist:0TnOYISbd1XYRBk9myaseg",
+            "visuals": {
+              "avatarImage": {
+                "sources": [
+                  {
+                    "height": 640,
+                    "url": "https://i.scdn.co/image/ab6761610000e5eb700606d9484bcfff3fba700d",
+                    "width": 640
+                  },
+                  {
+                    "height": 160,
+                    "url": "https://i.scdn.co/image/ab6761610000f178700606d9484bcfff3fba700d",
+                    "width": 160
+                  },
+                  {
+                    "height": 320,
+                    "url": "https://i.scdn.co/image/ab67616100005174700606d9484bcfff3fba700d",
+                    "width": 320
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "totalCount": 1
+      },
+      "coverArt": {
+        "sources": [
+          {
+            "height": 300,
+            "url": "https://i.scdn.co/image/ab67616d00001e022c5b24ecfa39523a75c993c4",
+            "width": 300
+          },
+          {
+            "height": 64,
+            "url": "https://i.scdn.co/image/ab67616d000048512c5b24ecfa39523a75c993c4",
+            "width": 64
+          },
+          {
+            "height": 640,
+            "url": "https://i.scdn.co/image/ab67616d0000b2732c5b24ecfa39523a75c993c4",
+            "width": 640
+          }
+        ]
+      },
+      "discs": {
+        "items": [
+          {
+            "number": 1,
+            "tracks": {
+              "totalCount": 2
+            }
+          },
+          {
+            "number": 2,
+            "tracks": {
+              "totalCount": 2
+            }
+          }
+        ],
+        "totalCount": 2
+      }
+    },
+    "meV2": {
+      "ianaTimezoneId": "Europe/Helsinki"
+    }
+  }
+}

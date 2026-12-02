@@ -27,6 +27,8 @@ export type AppCommand =
   /** Opens the Telegram section. */
   | 'open-telegram'
   | 'open-youtube'
+  /** Opens the Spotify section. */
+  | 'open-spotify'
   /** Opens the Add dialog of the Telegram section; the links go with it as JSON. */
   | 'telegram-links'
   /** Opens one download's page; the id goes with it. */
@@ -99,6 +101,7 @@ function buildAppMenu(getWindow: () => BrowserWindow | null): void {
           click: () => send(getWindow, 'several-links')
         },
         { label: t('Telegram'), click: () => send(getWindow, 'open-telegram') },
+        { label: t('Spotify'), click: () => send(getWindow, 'open-spotify') },
         { type: 'separator' },
         { label: t('Pause All'), click: () => send(getWindow, 'pause-all') },
         { label: t('Resume All'), click: () => send(getWindow, 'resume-all') },
@@ -168,6 +171,7 @@ function runPanelAction(
       // YouTube and Telegram downloads have no page of their own: open their section.
       if (action.id.startsWith('yt:')) return send(getWindow, 'open-youtube')
       if (action.id.startsWith('tg:')) return send(getWindow, 'open-telegram')
+      if (action.id.startsWith('sp:')) return send(getWindow, 'open-spotify')
       return send(getWindow, 'open-download', action.id)
     case 'pause':
       return pause(action.id)

@@ -231,6 +231,7 @@ export function sanitizePrefs(parsed: unknown): AppPrefs {
     'clipboardTrack',
     'clipboardOnlyInBackground',
     'clipboardYoutube',
+    'clipboardSpotify',
     'telegramSkipSame',
     'telegramSortByKind',
     'telegramGroupAlbums',

@@ -22,6 +22,7 @@ import { useDownloadEvents } from './hooks/useDownloadEvents'
 import { useLabEvents } from './hooks/useLabEvents'
 import { useTelegramEvents } from './hooks/useTelegramEvents'
 import { useYoutubeEvents } from './hooks/useYoutubeEvents'
+import { useSpotifyEvents } from './hooks/useSpotifyEvents'
 import { useNetworkEvents } from './hooks/useNetworks'
 import { useNewDownloadShortcuts, useOpenedLinks } from './hooks/useOpenedLinks'
 import { CompleteScreen } from './screens/CompleteScreen'
@@ -29,6 +30,7 @@ import { DownloadingScreen } from './screens/DownloadingScreen'
 import { DownloadsScreen } from './screens/DownloadsScreen'
 import { ErrorScreen } from './screens/ErrorScreen'
 import { useYoutubeStore } from './store/useYoutubeStore'
+import { useSpotifyStore } from './store/useSpotifyStore'
 import { useTelegramStore } from './store/useTelegramStore'
 import { useLogsStore } from './store/useLogsStore'
 import { useAppStore } from './store/useAppStore'
@@ -40,6 +42,9 @@ const TelegramScreen = lazy(() =>
 )
 const YouTubeScreen = lazy(() =>
   import('./screens/YouTubeScreen').then((m) => ({ default: m.YouTubeScreen }))
+)
+const SpotifyScreen = lazy(() =>
+  import('./screens/SpotifyScreen').then((m) => ({ default: m.SpotifyScreen }))
 )
 
 function assertNever(status: never): never {
@@ -94,6 +99,12 @@ function CurrentScreen({
         <YouTubeScreen onOpenSettings={onOpenSettings} />
       </Suspense>
     )
+  if (viewName === 'spotify')
+    return (
+      <Suspense fallback={null}>
+        <SpotifyScreen onOpenSettings={onOpenSettings} />
+      </Suspense>
+    )
 
   const cancelled = shown && !('unitsWritten' in shown) && shown.status === 'cancelled'
   return shown && !cancelled ? (
@@ -111,24 +122,33 @@ function App(): React.JSX.Element {
   useLabEvents()
   useTelegramEvents()
   useYoutubeEvents()
+  useSpotifyEvents()
 
   const checkForUpdate = useAppStore((store) => store.checkForUpdate)
   const sidebarHidden = useAppStore((store) => store.sidebarHidden)
   const sectionName = useAppStore((store) => store.view.name)
-  // Telegram and YouTube each take their own brand accent inside their tab. It is set on the
-  // root so dialogs, which render outside this tree, pick it up too.
+  // Telegram, YouTube and Spotify each take their own brand accent inside their tab. It is set on
+  // the root so dialogs, which render outside this tree, pick it up too.
   const sectionAccent =
-    sectionName === 'telegram' ? '#229ed9' : sectionName === 'youtube' ? '#e53935' : undefined
+    sectionName === 'telegram'
+      ? '#229ed9'
+      : sectionName === 'youtube'
+        ? '#e53935'
+        : sectionName === 'spotify'
+          ? '#1db954'
+          : undefined
+  // Black text on Spotify's green (white on it is 2.0:1; black is 10.3:1).
+  const sectionOnAccent = sectionName === 'spotify' ? '#000000' : '#ffffff'
   useEffect(() => {
     const root = document.documentElement.style
     if (!sectionAccent) return
     root.setProperty('--color-accent', sectionAccent)
-    root.setProperty('--color-accent-onsolid', '#ffffff')
+    root.setProperty('--color-accent-onsolid', sectionOnAccent)
     return () => {
       root.removeProperty('--color-accent')
       root.removeProperty('--color-accent-onsolid')
     }
-  }, [sectionAccent])
+  }, [sectionAccent, sectionOnAccent])
   const openSettings = (page?: SettingsPage): void => {
     void window.lightning.openSettingsWindow(page)
   }
@@ -187,6 +207,10 @@ function App(): React.JSX.Element {
           seed = undefined
         }
         store.openMultiLinks(seed, fromClipboard)
+      } else if (command === 'spotify-link') {
+        // From the clipboard: a Spotify link for the add dialog to read.
+        store.setView({ name: 'spotify' })
+        useSpotifyStore.getState().openAdd(argument ?? undefined)
       } else if (command === 'telegram-links') {
         // From the clipboard offer: the Telegram message links that were copied.
         let links: string[] = []
@@ -201,6 +225,7 @@ function App(): React.JSX.Element {
         useTelegramStore.getState().openAdd(links)
       } else if (command === 'open-telegram') store.setView({ name: 'telegram', kind: null })
       else if (command === 'open-youtube') store.setView({ name: 'youtube' })
+      else if (command === 'open-spotify') store.setView({ name: 'spotify' })
       else if (command === 'settings') openSettings()
       else if (command === 'limits') store.openLimitsDialog()
       else if (command === 'tour') window.dispatchEvent(new Event('lightning:start-tour'))
@@ -255,7 +280,9 @@ function App(): React.JSX.Element {
           {!sidebarHidden && <AppSidebar />}
           <div
             key={
-              sectionName === 'telegram' || sectionName === 'youtube' ? sectionName : 'downloads'
+              sectionName === 'telegram' || sectionName === 'youtube' || sectionName === 'spotify'
+                ? sectionName
+                : 'downloads'
             }
             className="lightning-screen min-h-0 min-w-0 flex-1"
           >

@@ -6,7 +6,7 @@ import { isProxyAddress } from '../shared/networks'
 import { ClipboardWatcher } from './clipboardWatcher'
 import { integrationToken } from './integration'
 import { LocalApi, type BrowserFeatures } from './localApi'
-import { offerLink } from './openLinks'
+import { offerLink, offerSpotify } from './openLinks'
 import { fileLinksOf } from './download/pageScan'
 import { IpcChannels } from '../shared/ipc-channels'
 import { prefsOf } from './settings'
@@ -38,6 +38,7 @@ export function installLocalApi(
     version: app.getVersion(),
     token: integrationToken,
     onAdd: (url, extras) => offerLink(url, getWindow(), extras),
+    onSpotify: (url) => offerSpotify(url, getWindow()),
     onVideo,
     onVideoBatch,
     requests,
@@ -124,6 +125,7 @@ export async function applyBehavior(settings: AppSettings): Promise<void> {
     onlyInBackground: prefs.clipboardOnlyInBackground,
     files: prefs.watchClipboard,
     youtube: prefs.clipboardYoutube,
+    spotify: prefs.clipboardSpotify,
     telegram: prefs.telegramWatchClipboard
   })
   browserFeatures = {

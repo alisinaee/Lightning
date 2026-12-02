@@ -20,6 +20,10 @@ import {
 } from '../utils/requestDraft'
 import { defaultNetworkIds, withVpnLayer } from '@shared/networks'
 import { useAppStore } from '../store/useAppStore'
+import { useYoutubeStore } from '../store/useYoutubeStore'
+import { isVideoUrl } from '@shared/youtube'
+import { isSpotifyUrl } from '@shared/spotify'
+import { useSpotifyStore } from '../store/useSpotifyStore'
 import { describeError, formatBytes, toDisplayPath } from '../utils/format'
 import { folderNameOf, isSplittable, linksIn, probeLinks, requestFor } from '../utils/links'
 import { useNetworkOptions } from '../hooks/useNetworkOptions'
@@ -88,6 +92,8 @@ function MultiLinkForm({ onDone }: { onDone: () => void }): React.JSX.Element {
   // With links found: first the list is confirmed, then the group's settings are chosen.
   const [step, setStep] = useState<'files' | 'settings'>('files')
   const [skipped, setSkipped] = useState(0)
+  // Video links (YouTube, TikTok, streams) went to the video downloader's queue, not this list.
+  const [toVideos, setToVideos] = useState(0)
   const [unticked, setUnticked] = useState<string[]>([])
   // Existing copies of the checked links, kept with the rows they were looked up for.
   const [duplicates, setDuplicates] = useState<{ of: Row[]; matches: DuplicateMatch[] } | null>(
@@ -175,7 +181,25 @@ function MultiLinkForm({ onDone }: { onDone: () => void }): React.JSX.Element {
   }
 
   const handleCheck = (): void => {
-    const { links, skipped: dropped } = linksIn(text)
+    const { links: found, skipped: dropped } = linksIn(text)
+    // A video page is no file: the video downloader fetches it, with its quality, in its own queue.
+    const videos = found.filter((url) => isVideoUrl(url))
+    // A Spotify link goes to the Spotify dialog, which takes one link at a time.
+    const music = found.filter((url) => isSpotifyUrl(url))
+    const links = found.filter((url) => !isVideoUrl(url) && !isSpotifyUrl(url))
+    if (music.length > 0 && links.length === 0 && videos.length === 0) {
+      onDone()
+      useAppStore.getState().setView({ name: 'spotify' })
+      useSpotifyStore.getState().openAdd(music[0])
+      return
+    }
+    for (const url of videos) useYoutubeStore.getState().openLink(url)
+    if (videos.length > 0 && links.length === 0) {
+      onDone()
+      useAppStore.getState().setView({ name: 'youtube' })
+      return
+    }
+    setToVideos(videos.length)
     setSkipped(dropped)
     setUnticked([])
     setStep('files')
@@ -438,6 +462,15 @@ function MultiLinkForm({ onDone }: { onDone: () => void }): React.JSX.Element {
                 {skipped > 0 && (
                   <span className="ms-2 font-normal text-muted-foreground">
                     {t('{count} skipped', { count: skipped })}
+                  </span>
+                )}
+                {toVideos > 0 && (
+                  <span className="ms-2 font-normal text-muted-foreground">
+                    {tn(
+                      toVideos,
+                      '{count} video moved to YouTube',
+                      '{count} videos moved to YouTube'
+                    )}
                   </span>
                 )}
                 {duplicateByUrl.size > 0 && (

@@ -1,0 +1,109 @@
+{
+  "props": {
+    "pageProps": {
+      "state": {
+        "data": {
+          "entity": {
+            "type": "album",
+            "name": "Global Warming",
+            "uri": "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+            "id": "4aawyAB9vmqN3uQ7FjRGTy",
+            "title": "Global Warming",
+            "subtitle": "Pitbull",
+            "isPreRelease": false,
+            "releaseDate": null,
+            "duration": 0,
+            "isPlayable": true,
+            "playabilityReason": "PLAYABLE",
+            "isExplicit": false,
+            "hasVideo": false,
+            "relatedEntityUri": "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+            "trackList": [
+              {
+                "uri": "spotify:track:6OmhkSOpvYBokMKQxpIGx2",
+                "uid": "ad39a287db5dd9478e7e",
+                "title": "Global Warming (feat. Sensato)",
+                "subtitle": "Pitbull, Sensato",
+                "isExplicit": true,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": [
+                    "EXPLICIT"
+                  ]
+                },
+                "duration": 85400,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:2iblMMIgSznA464mNov7A8",
+                "uid": "d967f79ce019a074c54d",
+                "title": "Don't Stop the Party (feat. TJR)",
+                "subtitle": "Pitbull, TJR",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 206120,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:4yOn1TEcfsKHUJCL2h1r8I",
+                "uid": "26b867023e8c67d17407",
+                "title": "Feel This Moment (feat. Christina Aguilera)",
+                "subtitle": "Pitbull, Christina Aguilera",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 229506,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              },
+              {
+                "uri": "spotify:track:7fmpKF0rLGPnP7kcQ5ZMm7",
+                "uid": "ccb0ef6a2ede7c9f6f8d",
+                "title": "Back in Time - featured in \"Men In Black 3\"",
+                "subtitle": "Pitbull",
+                "isExplicit": false,
+                "isNineteenPlus": false,
+                "contentRatings": {
+                  "labels": []
+                },
+                "duration": 207440,
+                "isPlayable": true,
+                "playabilityReason": "PLAYABLE",
+                "entityType": "track"
+              }
+            ],
+            "visualIdentity": {
+              "image": [
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e022c5b24ecfa39523a75c993c4",
+                  "maxHeight": 300,
+                  "maxWidth": 300
+                },
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d000048512c5b24ecfa39523a75c993c4",
+                  "maxHeight": 64,
+                  "maxWidth": 64
+                },
+                {
+                  "url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b2732c5b24ecfa39523a75c993c4",
+                  "maxHeight": 640,
+                  "maxWidth": 640
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

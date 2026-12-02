@@ -1,7 +1,8 @@
 import { statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { app, type BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { IpcChannels } from '../shared/ipc-channels'
+import { isSpotifyUrl } from '../shared/spotify'
 import type { PendingLink, RequestExtras } from '../shared/types'
 
 // Links the OS hands Lightning — a magnet link clicked in a browser, a .torrent opened from the file
@@ -11,9 +12,14 @@ import type { PendingLink, RequestExtras } from '../shared/types'
 /** The links handed over and not yet taken by the window, oldest first. */
 const pending: PendingLink[] = []
 
-/** A magnet link, or the path of a .torrent file that exists; anything else isn't taken. */
+/** The window the last link was handed to: where a Spotify link is sent when the window takes it. */
+let lastWindow: BrowserWindow | null = null
+
+/** A magnet link, a Spotify link, or the path of a .torrent file that exists; anything else isn't
+ * taken. */
 export function acceptedLink(candidate: string): string | null {
   if (/^magnet:\?/i.test(candidate)) return candidate
+  if (isSpotifyUrl(candidate)) return candidate.trim()
   if (!isAbsolute(candidate) || !/\.torrent$/i.test(candidate)) return null
   try {
     return statSync(candidate).isFile() ? candidate : null
@@ -43,6 +49,7 @@ export function offerLink(
   fromClipboard = false
 ): void {
   pending.push({ url: link, extras, fromClipboard })
+  lastWindow = window
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
@@ -55,7 +62,25 @@ export function offerLink(
 /** The oldest link handed over, once: whoever takes it puts it in the link field. The window takes
  * one per link it hears of, so each queued link is taken in turn. */
 export function takePendingLink(): PendingLink | null {
-  return pending.shift() ?? null
+  const next = pending.shift() ?? null
+  // A Spotify link is not for the file dialog: the Spotify section reads it.
+  if (next && isSpotifyUrl(next.url)) {
+    const window = lastWindow ?? BrowserWindow.getAllWindows()[0] ?? null
+    offerSpotify(next.url, window)
+    return takePendingLink()
+  }
+  return next
+}
+
+/** Brings the window forward and opens the Spotify section's Add dialog with the link. */
+export function offerSpotify(url: string, window: BrowserWindow | null): void {
+  if (!window || window.isDestroyed()) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  // Brings Lightning itself to the front, not just its window, when another app is in front.
+  app.focus({ steal: true })
+  window.focus()
+  window.webContents.send(IpcChannels.appCommand, 'spotify-link', url)
 }
 
 /** Brings the window forward and opens Add several links with the links that were copied together. */

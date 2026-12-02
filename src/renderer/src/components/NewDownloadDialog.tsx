@@ -37,8 +37,10 @@ import {
 import { TorrentFileList } from './TorrentFiles'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { describeDuplicate } from '../utils/duplicateText'
-import { isStreamUrl, isYoutubeUrl } from '@shared/youtube'
+import { isVideoUrl, isYoutubeUrl } from '@shared/youtube'
 import { useYoutubeStore } from '../store/useYoutubeStore'
+import { isSpotifyUrl } from '@shared/spotify'
+import { useSpotifyStore } from '../store/useSpotifyStore'
 
 type ProbeState =
   | { status: 'idle' }
@@ -53,6 +55,13 @@ function openVideoFromLink(link: string): void {
   useAppStore.getState().closeNewDownload()
   useAppStore.getState().setView({ name: 'youtube' })
   void useYoutubeStore.getState().openVideoDialog(link)
+}
+
+/** Opens the Spotify dialog with a Spotify link, and closes this dialog. */
+function openSpotifyFromLink(link: string): void {
+  useAppStore.getState().closeNewDownload()
+  useAppStore.getState().setView({ name: 'spotify' })
+  useSpotifyStore.getState().openAdd(link)
 }
 
 type OnComplete = 'nothing' | 'open' | 'folder'
@@ -203,9 +212,15 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
     setFileNameOverride(null)
     setSkippedFiles([])
     const timer = setTimeout(async () => {
-      // A YouTube link, or a playlist or stream (.m3u8, .mpd), is a video: the video dialog takes it, never the downloader.
-      if (isStreamUrl(trimmed) || isYoutubeUrl(trimmed)) {
+      // A YouTube or TikTok link, or a playlist or stream (.m3u8, .mpd), is a video: the video dialog
+      // takes it, never the downloader.
+      if (isVideoUrl(trimmed)) {
         if (!stale) openVideoFromLink(trimmed)
+        return
+      }
+      // A Spotify track, album or playlist goes to the Spotify dialog, as YouTube does.
+      if (isSpotifyUrl(trimmed)) {
+        if (!stale) openSpotifyFromLink(trimmed)
         return
       }
       try {

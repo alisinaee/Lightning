@@ -7,8 +7,9 @@ import { app, BrowserWindow, clipboard, Notification } from 'electron'
 import { downloadableLink } from '../shared/clipboardLinks'
 import { redactUrl } from '../shared/urlTools'
 import { parseTelegramLinks } from '../shared/telegram'
-import { offerLink, offerSeveralLinks, offerTelegram } from './openLinks'
-import { isYoutubeUrl } from '../shared/youtube'
+import { offerLink, offerSeveralLinks, offerSpotify, offerTelegram } from './openLinks'
+import { isVideoSiteUrl, isYoutubeUrl } from '../shared/youtube'
+import { isSpotifyUrl } from '../shared/spotify'
 import { IpcChannels } from '../shared/ipc-channels'
 import type { ClipboardHistoryEntry, ClipboardLinkKind } from '../shared/types'
 import { readJson, updateJson } from './jsonFile'
@@ -40,6 +41,8 @@ export interface ClipboardWatchOptions {
   onlyInBackground: boolean
   files: boolean
   youtube: boolean
+  /** Spotify track, album and playlist links offer the Spotify add dialog. */
+  spotify?: boolean
   telegram: boolean
 }
 
@@ -62,7 +65,10 @@ function isEntry(value: unknown): value is ClipboardHistoryEntry {
     typeof entry.id === 'string' &&
     typeof entry.url === 'string' &&
     typeof entry.at === 'number' &&
-    (entry.kind === 'file' || entry.kind === 'youtube' || entry.kind === 'telegram')
+    (entry.kind === 'file' ||
+      entry.kind === 'youtube' ||
+      entry.kind === 'spotify' ||
+      entry.kind === 'telegram')
   )
 }
 
@@ -135,6 +141,7 @@ export class ClipboardWatcher {
     const window = this.getWindow()
     if (entry.kind === 'telegram') offerTelegram([entry.url], window)
     else if (entry.kind === 'youtube') this.openYoutube(entry.url)
+    else if (entry.kind === 'spotify') offerSpotify(entry.url, window)
     else offerLink(entry.url, window)
   }
 
@@ -151,7 +158,8 @@ export class ClipboardWatcher {
   /** Starts or stops watching to match the settings. With `track` off the clipboard is never read. */
   setEnabled(options: ClipboardWatchOptions): void {
     this.options = options
-    const enabled = options.track && (options.files || options.youtube || options.telegram)
+    const enabled =
+      options.track && (options.files || options.youtube || !!options.spotify || options.telegram)
     if (enabled === (this.timer !== null)) return
     if (!enabled) {
       clearInterval(this.timer!)
@@ -223,7 +231,7 @@ export class ClipboardWatcher {
     // Recorded whether or not Lightning is in front. Only the notification waits for the background.
     const focused = BrowserWindow.getFocusedWindow() !== null
     await this.loaded
-    const { files, youtube, telegram } = this.options
+    const { files, youtube, spotify, telegram } = this.options
     if (telegram) {
       const links = parseTelegramLinks(text)
       if (links.length > 0) {
@@ -232,8 +240,14 @@ export class ClipboardWatcher {
         return
       }
     }
-    // A YouTube video opens the YouTube add dialog, where its quality is chosen.
-    if (youtube && isYoutubeUrl(text)) {
+    // A Spotify link is an https page too, so it is looked for before the file check.
+    if (spotify && isSpotifyUrl(text.trim())) {
+      this.record('spotify', text.trim())
+      if (!focused) this.offerSpotifyLink(text.trim())
+      return
+    }
+    // A YouTube or TikTok video opens the video add dialog, where its quality is chosen.
+    if (youtube && (isYoutubeUrl(text) || isVideoSiteUrl(text))) {
       this.record('youtube', text.trim())
       if (!focused) this.offerYoutube(text.trim())
       return
@@ -283,6 +297,12 @@ export class ClipboardWatcher {
 
   private offerYoutube(url: string): void {
     this.notify(t('Download this YouTube video?'), redactUrl(url), () => this.openYoutube(url))
+  }
+
+  private offerSpotifyLink(url: string): void {
+    this.notify(t('Download from Spotify?'), redactUrl(url), () =>
+      offerSpotify(url, this.getWindow())
+    )
   }
 
   private offerMessages(links: string[]): void {
