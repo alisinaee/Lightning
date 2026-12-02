@@ -218,6 +218,7 @@ export async function registerSpotifyHandlers(
     library,
     providers: [youtube, soundcloud],
     ffmpegPath: () => ffmpegExecutable(),
+    log: (message, data) => log.info('spotify', message, data),
     coverFile: (url, signal) => coverFile(url, join(dataDir, 'covers'), signal, getBytes),
     defaultFolder: () => join(getDefaultDownloadsDir(), 'Spotify'),
     freeBytes,

@@ -179,3 +179,23 @@ test('verify reports a missing file as unreadable', async () => {
   const result = await verifyAudio(join(dir, 'missing.opus'), ffmpeg, 3000, 1000)
   expect(result).toEqual({ ok: false, reason: 'unreadable' })
 })
+
+test('YouTube Opus in WebM passes the check and is saved as a tagged .opus file', async () => {
+  const webm = join(dir, 'yt.webm')
+  ffmpegMake(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:a', 'libopus', webm])
+  const verdict = await verifyAudio(webm, ffmpeg, 3000, 8000)
+  expect(verdict.ok).toBe(true)
+  if (verdict.ok) expect(verdict.info.badge).toMatch(/^OPUS/)
+  const finalPath = join(dir, 'yt-final.opus')
+  await tagFile({
+    ffmpegPath: ffmpeg,
+    input: webm,
+    finalPath,
+    meta: META,
+    container: 'keep',
+    comment: COMMENT
+  })
+  const info = ffmpegInfo(finalPath)
+  expect(info).toMatch(/Input #0, ogg/)
+  expect(info).toMatch(/title\s*:\s*/i)
+})

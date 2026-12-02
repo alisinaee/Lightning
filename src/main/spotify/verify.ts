@@ -31,6 +31,8 @@ export function looksLikeAudio(head: Uint8Array): boolean {
   if (head.length >= 3 && text(0, 3) === 'ID3') return true
   if (head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0) return true
   if (head.length >= 8 && text(4, 8) === 'ftyp') return true
+  // WebM / Matroska (EBML): YouTube's Opus audio comes in this container.
+  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return true
   return false
 }
 

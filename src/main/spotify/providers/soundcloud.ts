@@ -25,7 +25,7 @@ const SEARCH_LIMIT = 2
 const RESULTS = 10
 
 const GONE =
-  /HTTP Error (?:404|410)|not available|has been removed|does not exist|geo.?restrict|not available in your country|403 Forbidden/i
+  /HTTP Error (?:404|410)|not available|has been removed|does not exist|geo.?restrict|not available in your country|403 Forbidden|DRM protected/i
 
 /** Maps a failed yt-dlp run (exit code, stderr or a spawn error) to a provider result. */
 export function classifySoundcloud(stderr: string, error?: unknown): ProviderResult {

@@ -30,7 +30,7 @@ const JITTER_MIN_MS = 300
 const JITTER_MAX_MS = 900
 
 const UNAVAILABLE =
-  /Video unavailable|Private video|This video is not available|video has been removed/i
+  /Video unavailable|Private video|This video is not available|video has been removed|DRM protected/i
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 

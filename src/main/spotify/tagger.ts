@@ -110,7 +110,8 @@ function runFfmpeg(ffmpegPath: string, args: string[], signal?: AbortSignal): Pr
 export async function tagFile(opts: TagFileOptions): Promise<void> {
   const { meta, trackTotal, container, signal } = opts
   const sourceExt = extname(opts.input).toLowerCase()
-  const outExt = container === 'mp3' ? '.mp3' : sourceExt
+  // YouTube's Opus arrives in WebM; it is copied into an Ogg .opus file, which tags properly.
+  const outExt = container === 'mp3' ? '.mp3' : sourceExt === '.webm' ? '.opus' : sourceExt
   const format = FORMATS[outExt]
   const isOgg = format === 'ogg'
   const tmpFinal = `${opts.finalPath}.lightning-tmp${outExt}`

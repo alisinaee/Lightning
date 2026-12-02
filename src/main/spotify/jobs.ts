@@ -51,6 +51,8 @@ export interface SpotifyJobManagerDeps {
   library: SpotifyLibrary
   providers: AudioProvider[]
   ffmpegPath: () => string | undefined
+  /** One line per source that couldn't give a track its file, for the app log. */
+  log?: (message: string, data: Record<string, unknown>) => void
   coverFile: (url: string, signal?: AbortSignal) => Promise<string | null>
   /** Used when options.folder is ''. */
   defaultFolder: () => string
@@ -1028,6 +1030,11 @@ export class SpotifyJobManager {
             const verdict = await verifyAudio(result.file, ffmpeg, meta.durationMs, tolerance)
             if (signal.aborted) return 'requeue'
             if (!verdict.ok) {
+              this.deps.log?.('file rejected', {
+                track: `${meta.artists[0] ?? ''} - ${meta.title}`,
+                source: provider.id,
+                reason: verdict.reason
+              })
               await unlink(result.file).catch(() => {})
               if (provider.id === 'youtube') delete state.match
               results.push('nomatch')
@@ -1041,6 +1048,13 @@ export class SpotifyJobManager {
             const saved = await this.commit(worker, result.file, tmpDir, { kind: 'download' })
             return saved ? 'done' : 'requeue'
           }
+          this.deps.log?.('source gave no file', {
+            track: `${meta.artists[0] ?? ''} - ${meta.title}`,
+            source: provider.id,
+            result: result.kind,
+            attempt,
+            message: 'message' in result ? result.message.slice(0, 200) : undefined
+          })
           if (result.kind === 'hold') {
             this.requeue(job, state)
             this.hold(result.hold)
@@ -1150,7 +1164,8 @@ export class SpotifyJobManager {
     const ffmpeg = this.deps.ffmpegPath() as string
     const format = this.formatOf(job)
     const toMp3 = mode.kind === 'download' && format.container === 'mp3'
-    const ext = toMp3 ? '.mp3' : extname(source).toLowerCase() || '.opus'
+    const sourceExt = extname(source).toLowerCase()
+    const ext = toMp3 ? '.mp3' : sourceExt === '.webm' || !sourceExt ? '.opus' : sourceExt
     const stage = join(tmpDir, `out${ext}`)
 
     if (mode.kind === 'copy') {
