@@ -272,7 +272,8 @@ function compute(track: SpotifyTrackMeta, c: MatchCandidate): Scored {
     // An official video can start with an intro: up to 15 s off is fine on the artist's own
     // channel when the whole title is there.
     if (delta > 8 && !(delta <= 15 && named && recall === 1)) rejected = true
-    else points += delta <= 2 ? 30 : delta <= 5 ? 20 : delta <= 8 ? 8 : 0
+    // The intro case earns 12: alone with the full title and the artist's channel it passes (62).
+    else points += delta <= 2 ? 30 : delta <= 5 ? 20 : delta <= 8 ? 8 : 12
   }
 
   points += Math.round(recall * 30)

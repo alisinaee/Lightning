@@ -494,11 +494,12 @@ test.describe('Spotify matching', () => {
     test('an artist channel allows up to 15 s off when the whole title is there', () => {
       const spotify = t('Khooneye Man', ['Koorosh', 'Arta'], 200)
       const intro = video('Koorosh x Arta - Khooneye Man (Official Music Video)', 'Koorosh', 212)
-      expect(score(spotify, intro)).toBe(50)
-      // 0 duration + 30 title + 20 artist channel = 50: below the floor of 60 on its own (a video
-      // search result), so it is accepted only with another signal such as a songs-list hit.
-      expect(pick(spotify, [intro], 'normal')).toBeNull()
-      expect(pick(spotify, [{ ...intro, fromSongs: true }], 'normal')).not.toBeNull()
+      expect(score(spotify, intro)).toBe(62)
+      // 12 for the intro + 30 title + 20 artist channel = 62: the official upload passes on its
+      // own, but not under strict (75) without another signal such as a songs-list hit.
+      expect(pick(spotify, [intro], 'normal')).not.toBeNull()
+      expect(pick(spotify, [intro], 'strict')).toBeNull()
+      expect(pick(spotify, [{ ...intro, fromSongs: true }], 'strict')).not.toBeNull()
       expect(score(spotify, { ...intro, duration: 216 })).toBeNull()
       expect(score(spotify, { ...intro, channel: 'Somebody Else' })).toBeNull()
       expect(score(spotify, { ...intro, title: 'Koorosh - Khooneye (Official Video)' })).toBeNull()
@@ -545,4 +546,19 @@ test('an AI-generated upload is not taken for the real track', () => {
     fromSongs: false
   })
   expect(pick(spotify, [ai], 'normal')).toBeNull()
+})
+
+test('an official upload with a 9 s intro on the artist channel is taken', () => {
+  const spotify = track({
+    title: 'The Drug In Me Is Reimagined',
+    artists: ['Falling In Reverse'],
+    durationMs: 340_000
+  })
+  const official = cand({
+    title: 'Falling In Reverse - "The Drug In Me Is Reimagined"',
+    channel: 'Epitaph Records and Falling In Reverse',
+    duration: 349,
+    fromSongs: false
+  })
+  expect(pick(spotify, [official], 'normal')?.title).toBe(official.title)
 })
