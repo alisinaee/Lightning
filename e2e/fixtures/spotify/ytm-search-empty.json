@@ -1,0 +1,64 @@
+{
+  "contents": {
+    "tabbedSearchResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "title": "YT Music",
+            "selected": true,
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "messageRenderer": {
+                            "text": {
+                              "runs": [
+                                {
+                                  "text": "No results for "
+                                },
+                                {
+                                  "text": "Doja Cat Paint The Town Red",
+                                  "bold": true
+                                },
+                                {
+                                  "text": "."
+                                }
+                              ]
+                            },
+                            "icon": {
+                              "iconType": "SEARCH"
+                            },
+                            "trackingParams": "CAQQ-pUBGAAiEwjCz6aDpbSYAxWd53sAHW-UA2c=",
+                            "subtext": {
+                              "messageSubtextRenderer": {
+                                "text": {
+                                  "runs": [
+                                    {
+                                      "text": "Try different keywords"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
+                      "trackingParams": "CAMQuy8YACITCMLPpoOltJgDFZ3newAdb5QDZw=="
+                    }
+                  }
+                ],
+                "trackingParams": "CAIQui8iEwjCz6aDpbSYAxWd53sAHW-UA2c="
+              }
+            },
+            "tabIdentifier": "music_search_catalog",
+            "trackingParams": "CAEQ8JMBGAAiEwjCz6aDpbSYAxWd53sAHW-UA2c="
+          }
+        }
+      ]
+    }
+  },
+  "trackingParams": "CAAQvGkiEwjCz6aDpbSYAxWd53sAHW-UA2fKAQSSjq7O"
+}

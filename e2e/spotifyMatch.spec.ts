@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
   type MatchCandidate,
+  isArtistChannel,
   normalize,
   pick,
   queries,
@@ -240,6 +241,108 @@ test.describe('Spotify matching', () => {
       expect(score(track(), weak)).toBe(45)
       expect(pick(track(), [weak], 'normal')).toBeNull()
       expect(pick(track(), [], 'normal')).toBeNull()
+    })
+  })
+
+  test.describe('lyrics and artist channels', () => {
+    test('a lyrics upload loses 10 points but stays acceptable', () => {
+      const plain = cand({ title: 'Blinding Lights', channel: 'The Weeknd', fromSongs: false })
+      const lyrics = { ...plain, title: 'Blinding Lights (Lyrics)' }
+      expect(score(track(), plain)).toBe(80)
+      expect(score(track(), lyrics)).toBe(70)
+      expect(pick(track(), [lyrics], 'normal')).toBe(lyrics)
+    })
+
+    test('"visualizer" counts too, and none of it when the Spotify title has the word', () => {
+      const plain = cand({ title: 'Blinding Lights', channel: 'The Weeknd', fromSongs: false })
+      const viz = { ...plain, title: 'Blinding Lights (Official Visualizer)' }
+      expect(score(track(), viz)).toBe(score(track(), plain)! - 10)
+      const t = track({ title: 'Blinding Lights (Lyrics)' })
+      expect(score(t, { ...plain, title: 'Blinding Lights (Lyrics)' })).toBe(score(t, plain))
+    })
+
+    test('a "lyric video" is penalised once, as a keyword', () => {
+      const c = cand({ title: 'Blinding Lights (Lyric Video)', channel: 'X', fromSongs: false })
+      const base = cand({ title: 'Blinding Lights', channel: 'X', fromSongs: false })
+      expect(score(track(), c)).toBe(score(track(), base)! - 25)
+    })
+
+    test('official audio and Topic beat a lyrics upload', () => {
+      const lyrics = cand({
+        id: 'l',
+        title: 'Blinding Lights (Lyrics)',
+        channel: 'Lyrics Hub',
+        fromSongs: false
+      })
+      const audio = cand({
+        id: 'a',
+        title: 'Blinding Lights (Audio)',
+        channel: 'Other',
+        fromSongs: false
+      })
+      const topic = cand({ id: 't', channel: 'The Weeknd - Topic', fromSongs: false })
+      expect(pick(track(), [lyrics, audio], 'normal')).toBe(audio)
+      expect(pick(track(), [lyrics, topic], 'normal')).toBe(topic)
+    })
+
+    test('a channel named like the artist (case and spaces ignored) or ending in VEVO is the artist', () => {
+      const t = track({ artists: ['Doja Cat'], title: 'Paint The Town Red' })
+      const base = {
+        title: 'Paint The Town Red',
+        fromSongs: false,
+        fromIsrc: false,
+        duration: 200,
+        id: 'x'
+      }
+      const stranger = score(t, { ...base, channel: 'Random' })!
+      expect(score(t, { ...base, channel: 'DojaCat' })).toBe(stranger + 20)
+      expect(score(t, { ...base, channel: 'doja cat' })).toBe(stranger + 20)
+      expect(score(t, { ...base, channel: 'DojaCatVEVO' })).toBe(stranger + 20)
+      expect(score(t, { ...base, channel: 'BBCRadio1VEVO' })).toBe(stranger + 20)
+      expect(isArtistChannel(t, { ...base, channel: 'Random' })).toBe(false)
+    })
+  })
+
+  test.describe('Doja Cat, Paint The Town Red (3:50)', () => {
+    const doja = track({ title: 'Paint The Town Red', artists: ['Doja Cat'], durationMs: 230_000 })
+    const video = (
+      id: string,
+      title: string,
+      channel: string,
+      duration: number
+    ): MatchCandidate => ({
+      id,
+      title,
+      channel,
+      duration,
+      fromSongs: false,
+      fromIsrc: false
+    })
+    const official = video('v', 'Doja Cat - Paint The Town Red (Official Video)', 'Doja Cat', 296)
+    const lyrics = video('l', 'Doja Cat - Paint The Town Red (Lyrics)', '7clouds', 232)
+    const audio = video('a', 'Doja Cat - Paint The Town Red (audio)', 'Epiphany Hip-Hop', 232)
+    const lounge = video(
+      'x',
+      'Doja Cat - Paint The Town Red in the Live Lounge',
+      'BBCRadio1VEVO',
+      240
+    )
+
+    test('the 4:56 video is 66 s off and rejected; the live lounge is rejected by duration and keyword', () => {
+      expect(score(doja, official)).toBeNull()
+      expect(score(doja, lounge)).toBeNull()
+      expect(score(doja, { ...lounge, duration: 230 })).toBeLessThan(60)
+    })
+
+    test('the lyrics upload is acceptable but the audio upload wins', () => {
+      expect(pick(doja, [lyrics], 'normal')).toBe(lyrics)
+      expect(pick(doja, [official, lyrics, lounge, audio], 'normal')).toBe(audio)
+      expect(score(doja, audio)! - score(doja, lyrics)!).toBe(10)
+    })
+
+    test('the artist channel with the audio length beats both', () => {
+      const own = video('o', 'Paint The Town Red (Audio)', 'Doja Cat', 232)
+      expect(pick(doja, [lyrics, audio, own], 'normal')).toBe(own)
     })
   })
 

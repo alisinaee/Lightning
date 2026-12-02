@@ -1,0 +1,190 @@
+{
+  "estimatedResults": "1000",
+  "contents": {
+    "twoColumnSearchResultsRenderer": {
+      "primaryContents": {
+        "sectionListRenderer": {
+          "contents": [
+            {
+              "itemSectionRenderer": {
+                "contents": [
+                  {
+                    "videoRenderer": {
+                      "videoId": "kzMNOf8btMo",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red (AUDIO)"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "DatPiff"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "3:52"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "m4_9TFeMfJE",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red (Official Video)"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "4:56"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "EiAMmYbr3vA",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red (Lyrics)"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "7clouds"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "3:52"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "kijSRA6YD0U",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red (Audio)"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "Doja C."
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "3:52"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "tlBrQU07yV0",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red in the Live Lounge"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "BBCRadio1VEVO"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "4:00"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "skZV05aA4vs",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Paint The Town Red - Doja Cat [Edit Audio]"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "HanEditx"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "0:31"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "2U3Jh3crlWw",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Doja Cat - Paint The Town Red (Clean)"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "XeonBeats"
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "accessibility": {},
+                        "simpleText": "3:54"
+                      }
+                    }
+                  },
+                  {
+                    "shelfRenderer": {
+                      "title": {
+                        "simpleText": "People also watched"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "continuationItemRenderer": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -10,7 +10,9 @@ import {
   type YoutubeProviderDeps
 } from '../src/main/spotify/providers/youtube'
 import type { ProviderContext } from '../src/main/spotify/providers/types'
+import { createTrackSearch } from '../src/main/spotify/trackSearch'
 import type { SpotifyTrackMeta, SpotifyTrackState } from '../src/shared/spotify'
+import { fakeInnertube, ytmSongs, ytVideos, type Answer } from './innertubeFake'
 
 // The YouTube provider with yt-dlp replaced by fakes: `run` answers the search, `spawn` plays a
 // download. Node only, no Electron.
@@ -23,13 +25,13 @@ const track: SpotifyTrackMeta = {
   durationMs: 200_000
 }
 
-const goodSearch = JSON.stringify({
-  entries: [{ id: 'vid123abcde', title: 'Song', channel: 'Artist - Topic', duration: 200 }]
-})
+const goodSong = ytmSongs([
+  { id: 'vid123abcde', title: 'Song', artist: 'Artist', album: 'Album', length: '3:20' }
+])
 
-const badSearch = JSON.stringify({
-  entries: [{ id: 'other000001', title: 'Completely different', channel: 'Nobody', duration: 900 }]
-})
+const badVideos = ytVideos([
+  { id: 'other000001', title: 'Completely different', channel: 'Nobody', length: '15:00' }
+])
 
 class FakeChild extends EventEmitter {
   stdout = new PassThrough()
@@ -55,6 +57,7 @@ interface DownloadScript {
 
 interface Harness {
   dir: string
+  innertube: ReturnType<typeof fakeInnertube>
   runCalls: string[][]
   spawnCalls: string[][]
   phases: string[]
@@ -67,7 +70,11 @@ const outputArg = (args: string[]): string => args[args.indexOf('-o') + 1]
 
 function makeHarness(
   options: {
+    /** The yt-dlp fallback search, used only when the InnerTube calls fail. */
     search?: { code: number | null; stdout: string; stderr: string } | Error
+    /** InnerTube answers; the default finds the good song on YouTube Music. */
+    ytm?: (query: string, nth: number) => Answer
+    yt?: (query: string, nth: number) => Answer
     download: DownloadScript
   } = { download: {} }
 ): Harness {
@@ -77,14 +84,26 @@ function makeHarness(
   const phases: string[] = []
   const progress: Harness['progress'] = []
   const controller = new AbortController()
-  const search = options.search ?? { code: 0, stdout: goodSearch, stderr: '' }
+  const search = options.search ?? { code: 1, stdout: '', stderr: 'not expected' }
+  const innertube = fakeInnertube({
+    ytm: options.ytm ?? (() => goodSong),
+    yt: options.yt ?? (() => badVideos)
+  })
 
+  const run: YoutubeProviderDeps['run'] = async (args) => {
+    runCalls.push(args)
+    if (search instanceof Error) throw search
+    return search
+  }
+  const baseArgs = async (): Promise<string[]> => ['--js-runtimes', 'node:/usr/bin/node']
   const deps: YoutubeProviderDeps = {
-    run: async (args) => {
-      runCalls.push(args)
-      if (search instanceof Error) throw search
-      return search
-    },
+    run,
+    search: createTrackSearch({
+      fetch: innertube.fetch,
+      run,
+      baseArgs,
+      strictness: () => 'normal'
+    }),
     spawn: (args) => {
       spawnCalls.push(args)
       const child = new FakeChild()
@@ -109,12 +128,12 @@ function makeHarness(
       })
       return child as unknown as ChildProcess
     },
-    baseArgs: async () => ['--js-runtimes', 'node:/usr/bin/node'],
+    baseArgs,
     strictness: () => 'normal',
     available: async () => true
   }
 
-  return { dir, runCalls, spawnCalls, phases, progress, controller, deps }
+  return { dir, innertube, runCalls, spawnCalls, phases, progress, controller, deps }
 }
 
 function contextFor(
@@ -155,16 +174,16 @@ test.describe('spotify youtube provider (node)', () => {
     const result = await provider.fetch(contextFor(h))
 
     expect(result).toEqual({ ok: true, file: join(h.dir, 'a.webm'), match: 'vid123abcde' })
-    expect(h.runCalls).toHaveLength(1)
-    expect(h.runCalls[0]).toContain('--flat-playlist')
-    expect(h.runCalls[0].at(-1)).toContain('music.youtube.com/search')
+    // One InnerTube search on YouTube Music; yt-dlp never searches.
+    expect(h.runCalls).toHaveLength(0)
+    expect(h.innertube.calls.map((c) => c.host)).toEqual(['ytm'])
     expect(h.spawnCalls).toHaveLength(1)
     const args = h.spawnCalls[0]
     expect(args).toContain('--no-playlist')
     expect(args).toContain('--newline')
     expect(args).toContain('download:%(progress)j')
     expect(args[args.indexOf('-f') + 1]).toBe('251/250/bestaudio')
-    expect(args.at(-1)).toBe('https://music.youtube.com/watch?v=vid123abcde')
+    expect(args.at(-1)).toBe('https://www.youtube.com/watch?v=vid123abcde')
     expect(h.phases).toEqual(['searching', 'downloading'])
     expect(h.progress).toEqual([
       [100, 1000, 5000],
@@ -184,7 +203,7 @@ test.describe('spotify youtube provider (node)', () => {
 
     expect(result).toEqual({ ok: true, file: join(h.dir, 'a.m4a'), match: 'cachedVid01' })
     expect(h.runCalls).toHaveLength(0)
-    expect(h.spawnCalls[0]).toContain('https://music.youtube.com/watch?v=cachedVid01')
+    expect(h.spawnCalls[0]).toContain('https://www.youtube.com/watch?v=cachedVid01')
     expect(h.spawnCalls[0][h.spawnCalls[0].indexOf('-f') + 1]).toBe('141/140/bestaudio[ext=m4a]')
   })
 
@@ -213,7 +232,10 @@ test.describe('spotify youtube provider (node)', () => {
   })
 
   test('a network error while searching is transient', async () => {
+    const down = new Error('getaddrinfo ENOTFOUND www.youtube.com')
     const h = makeHarness({
+      ytm: () => down,
+      yt: () => down,
       search: {
         code: 1,
         stdout: '',
@@ -225,12 +247,16 @@ test.describe('spotify youtube provider (node)', () => {
     const result = await createYoutubeProvider(h.deps).fetch(contextFor(h))
 
     expect(result).toMatchObject({ ok: false, kind: 'transient' })
+    // Both InnerTube calls failed, so yt-dlp was tried as the last fallback.
+    expect(h.runCalls.length).toBeGreaterThan(0)
+    expect(h.runCalls[0]).toContain('--flat-playlist')
     expect(h.spawnCalls).toHaveLength(0)
   })
 
   test('no acceptable candidate is no-match and nothing is downloaded', async () => {
     const h = makeHarness({
-      search: { code: 0, stdout: badSearch, stderr: '' },
+      ytm: () => ytmSongs([]),
+      yt: () => badVideos,
       download: {}
     })
     dirs.push(h.dir)

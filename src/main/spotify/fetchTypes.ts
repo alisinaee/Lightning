@@ -34,10 +34,13 @@ const ALLOWED_HOSTS = new Set([
   'i.scdn.co',
   'mosaic.scdn.co',
   'spotify.link',
-  'spotify.app.link'
+  'spotify.app.link',
+  // The YouTube search that finds a track's video (POST /youtubei/v1/search only, see ytSearch.ts).
+  'www.youtube.com',
+  'music.youtube.com'
 ])
 
-/** Hosts Lightning may talk to for Spotify. HTTPS only. */
+/** Hosts Lightning may talk to for Spotify and its YouTube search. HTTPS only. */
 export function isAllowedSpotifyHost(hostname: string): boolean {
   const host = hostname.toLowerCase()
   return ALLOWED_HOSTS.has(host) || host.endsWith('.spotifycdn.com')

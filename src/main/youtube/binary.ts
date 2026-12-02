@@ -202,6 +202,15 @@ export async function getYoutubeStatus(): Promise<YoutubeStatus> {
   }
 }
 
+/**
+ * The yt-dlp and ffmpeg status without running anything: the cached one when there is one, else
+ * what the files on disk say. For answers that must be fast; getYoutubeStatus() fills the cache.
+ */
+export function peekYoutubeStatus(): YoutubeStatus {
+  if (cachedStatus && cachedStatus.binary) return cachedStatus
+  return { binary: existsSync(ytDlpExecutable()), ffmpeg: ffmpegExecutable() !== undefined }
+}
+
 /** Forget the cached yt-dlp version so the next status check reads the binary again. */
 export function clearYoutubeStatusCache(): void {
   cachedStatus = undefined

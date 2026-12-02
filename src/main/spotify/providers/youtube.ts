@@ -1,11 +1,13 @@
-// The YouTube Music provider for Spotify tracks. Pure Node: yt-dlp is reached only through the
+// The YouTube provider for Spotify tracks. Pure Node: yt-dlp is reached only through the
 // injected `run` and `spawn`, so this file never imports electron.
 
 import type { ChildProcess } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { needsSignIn } from '../../../shared/signIn'
-import { pick, queries, type MatchCandidate, type MatchQuery } from '../match'
+import type { MatchCandidate, MatchQuery } from '../match'
+import type { SearchOutcome, TrackSearch } from '../trackSearch'
+import type { SpotifyTrackMeta } from '../../../shared/spotify'
 import type { AudioProvider, ProviderContext, ProviderResult } from './types'
 
 export interface YoutubeProviderDeps {
@@ -18,6 +20,8 @@ export interface YoutubeProviderDeps {
   baseArgs: () => Promise<string[]>
   strictness: () => 'normal' | 'strict'
   available: () => Promise<boolean>
+  /** Finds the video for a track (InnerTube search, yt-dlp as the last fallback). */
+  search: TrackSearch
 }
 
 const SEARCH_TIMEOUT_MS = 60_000
@@ -142,14 +146,14 @@ export async function searchCandidates(
 export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider {
   const searchSlot = semaphore(SEARCH_LIMIT)
 
-  async function search(
-    query: MatchQuery,
-    signal: AbortSignal
-  ): Promise<{ ok: true; candidates: MatchCandidate[] } | { ok: false; result: ProviderResult }> {
+  async function search(track: SpotifyTrackMeta, signal: AbortSignal): Promise<SearchOutcome> {
     return searchSlot(async () => {
       await sleep(JITTER_MIN_MS + Math.random() * (JITTER_MAX_MS - JITTER_MIN_MS))
-      if (signal.aborted) return { ok: false, result: cancelled() }
-      return searchCandidates(deps, query)
+      if (signal.aborted) {
+        const stats = { ytm: 0, yt: 0, best: null, ytmSkipped: false }
+        return { ok: false, result: cancelled(), stats }
+      }
+      return deps.search(track, signal)
     })
   }
 
@@ -168,7 +172,7 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
       join(ctx.tmpDir, 'a.%(ext)s'),
       ...(await deps.baseArgs()),
       '--',
-      `https://music.youtube.com/watch?v=${id}`
+      `https://www.youtube.com/watch?v=${id}`
     ]
 
     let child: ChildProcess
@@ -263,17 +267,10 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
       let match = ctx.state.match
       if (!match) {
         ctx.onPhase('searching')
-        for (const query of queries(ctx.track)) {
-          const found = await search(query, ctx.signal)
-          if (!found.ok) return found.result
-          const picked = pick(ctx.track, found.candidates, deps.strictness())
-          if (picked) {
-            match = picked.id
-            break
-          }
-          if (ctx.signal.aborted) return cancelled()
-        }
-        if (!match) return { ok: false, kind: 'no-match' }
+        const found = await search(ctx.track, ctx.signal)
+        if (!found.ok) return found.result
+        if (!found.picked) return { ok: false, kind: 'no-match' }
+        match = found.picked.id
       }
       return download(ctx, match)
     }

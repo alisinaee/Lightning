@@ -1,14 +1,17 @@
-// The add dialog's source check: search one track on YouTube Music the way the provider does,
+// The add dialog's source check: search one track on YouTube the way the provider does,
 // then read the chosen video's formats (no download). Pure Node: yt-dlp comes in through `run`.
 
 import type { SpotifyTestResult, SpotifyTrackMeta } from '../../shared/spotify'
-import { isTopic, pick, queries, score, type MatchCandidate } from './match'
-import { classify, searchCandidates, type YoutubeProviderDeps } from './providers/youtube'
+import { isTopic, score } from './match'
+import { classify, type YoutubeProviderDeps } from './providers/youtube'
+import { trackLabel, type TrackSearch } from './trackSearch'
 import type { ProviderResult } from './providers/types'
 
 const INFO_TIMEOUT_MS = 60_000
 
-export type SourceTestDeps = Pick<YoutubeProviderDeps, 'run' | 'baseArgs' | 'strictness'> & {
+export type SourceTestDeps = Pick<YoutubeProviderDeps, 'run' | 'baseArgs'> & {
+  search: TrackSearch
+  log?: (level: 'info' | 'warn', message: string, data?: unknown) => void
   available: () => Promise<boolean>
   now?: () => number
 }
@@ -73,14 +76,18 @@ export async function testSource(
   const track = tracks[at]
   const info = { index: at, title: track.title, artists: track.artists }
 
-  let chosen: MatchCandidate | null = null
-  for (const query of queries(track)) {
-    const found = await searchCandidates(deps, query)
-    if (!found.ok) return done({ ok: false, track: info, ...problemOf(found.result) })
-    chosen = pick(track, found.candidates, deps.strictness())
-    if (chosen) break
+  const found = await deps.search(track)
+  const label = trackLabel(track)
+  if (!found.ok) {
+    const failure = problemOf(found.result)
+    deps.log?.('warn', 'source test: search failed', { track: label, ...found.stats, ...failure })
+    return done({ ok: false, track: info, ...failure })
   }
-  if (!chosen) return done({ ok: false, track: info, problem: 'no-match' })
+  const chosen = found.picked
+  if (!chosen) {
+    deps.log?.('info', 'source test: no match', { track: label, ...found.stats })
+    return done({ ok: false, track: info, problem: 'no-match' })
+  }
 
   const match = {
     title: chosen.title,
@@ -100,7 +107,7 @@ export async function testSource(
       '--no-playlist',
       ...(await deps.baseArgs()),
       '--',
-      `https://music.youtube.com/watch?v=${chosen.id}`
+      `https://www.youtube.com/watch?v=${chosen.id}`
     ]
     const res = await deps.run(args, INFO_TIMEOUT_MS)
     if (res.code !== 0) {
@@ -117,6 +124,13 @@ export async function testSource(
     })
   }
   const formats = readFormats(data)
+  deps.log?.('info', 'source test', {
+    track: label,
+    ...found.stats,
+    picked: chosen.id,
+    best: match.score,
+    ms: now() - started
+  })
   return {
     ...done({ ok: true, track: info, match, formats }),
     suggested: formats.premium ? 'm4a' : 'auto'

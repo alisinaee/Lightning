@@ -141,6 +141,19 @@ function channelName(c: MatchCandidate): string {
   return (c.channel ?? '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '')
 }
 
+const squash = (s: string): string => normalize(s).replace(/ /g, '')
+
+/** The artist's own channel: named like one of the artists (case and spaces ignored), or a VEVO channel. */
+export function isArtistChannel(track: SpotifyTrackMeta, c: MatchCandidate): boolean {
+  const channel = (c.channel ?? '').trim()
+  if (!channel || isTopic(c)) return false
+  if (/VEVO$/i.test(channel)) return true
+  const name = squash(channel)
+  return name !== '' && track.artists.some((artist) => squash(artist) === name)
+}
+
+const LYRICS_WORDS = ['lyrics', 'lyric', 'visualizer', 'visualiser'].map((w) => normalize(w))
+
 /** A candidate's score for a track, or null when it is rejected (duration more than 8 s off). */
 export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null {
   let points = 0
@@ -157,6 +170,7 @@ export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null
   const [main, ...others] = track.artists.map((a) => normalize(a)).filter(Boolean)
   const haystack = normalize(`${channelName(c)} ${c.title}`)
   if (main && containsPhrase(haystack, main)) points += 20
+  else if (isArtistChannel(track, c)) points += 20
   else if (others.some((artist) => containsPhrase(haystack, artist))) points += 10
 
   if (isTopic(c) || c.fromSongs) points += 10
@@ -169,6 +183,14 @@ export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null
     const inTrack = containsPhrase(trackText, keyword)
     if (inCandidate && !inTrack) points -= 25
     else if (inTrack && !inCandidate) points -= 15
+  }
+  // Lyric and visualizer uploads are the right recording, just not the best source: they lose to
+  // an official audio, a Topic channel or the artist's own channel, but stay acceptable. A
+  // "lyric video" is already penalised as a keyword above.
+  const lyricsInCandidate = LYRICS_WORDS.some((w) => containsPhrase(candidateText, w))
+  const lyricsInTrack = LYRICS_WORDS.some((w) => containsPhrase(trackText, w))
+  if (lyricsInCandidate && !lyricsInTrack && !containsPhrase(candidateText, 'lyric video')) {
+    points -= 10
   }
   return points
 }

@@ -35,10 +35,12 @@ import { findExisting } from '../spotify/existing'
 import { testSource } from '../spotify/sourceTest'
 import { jobDir } from '../spotify/paths'
 import { createYoutubeProvider } from '../spotify/providers/youtube'
+import { createTrackSearch } from '../spotify/trackSearch'
 import { SpotifyJobManager } from '../spotify/jobs'
 import {
   ffmpegExecutable,
   getYoutubeStatus,
+  peekYoutubeStatus,
   proxyArg,
   runYtDlp,
   spawnYtDlp
@@ -139,20 +141,31 @@ export async function registerSpotifyHandlers(
   const send = (channel: string, ...args: unknown[]): void =>
     sendToWindow(getWindow(), channel, ...args)
 
+  // The same proxy and sign-in the YouTube section uses (see youtube/jobs.ts). The JavaScript
+  // runtime and ffmpeg location are added by spawnYtDlp itself.
+  const ytDlpArgs = async (): Promise<string[]> => {
+    const args: string[] = []
+    const proxy = proxyArg(prefsOf(await loadSettings()))
+    if (proxy) args.push('--proxy', proxy)
+    args.push(...signInArgs(await loadYoutubeOptions()))
+    return args
+  }
+  // Searches go straight to YouTube's InnerTube endpoint through the same fetch as the other
+  // Spotify requests (net.fetch, so the app's proxy applies); yt-dlp is only the last fallback.
+  const search = createTrackSearch({
+    fetch: fetchSpotify,
+    run: runYtDlp,
+    baseArgs: ytDlpArgs,
+    strictness: () => current.matchStrictness,
+    log: (level, message, data) => log[level]('spotify', message, data)
+  })
   const youtubeDeps = {
     run: runYtDlp,
-    spawn: (args) => spawnYtDlp(args),
-    // The same proxy and sign-in the YouTube section uses (see youtube/jobs.ts). The JavaScript
-    // runtime and ffmpeg location are added by spawnYtDlp itself.
-    baseArgs: async () => {
-      const args: string[] = []
-      const proxy = proxyArg(prefsOf(await loadSettings()))
-      if (proxy) args.push('--proxy', proxy)
-      args.push(...signInArgs(await loadYoutubeOptions()))
-      return args
-    },
+    spawn: (args: string[]) => spawnYtDlp(args),
+    baseArgs: ytDlpArgs,
     strictness: () => current.matchStrictness,
-    available: async () => (await getYoutubeStatus()).binary
+    available: async () => (await getYoutubeStatus()).binary,
+    search
   }
   const youtube = createYoutubeProvider(youtubeDeps)
 
@@ -274,8 +287,16 @@ export async function registerSpotifyHandlers(
     }
   }
 
+  // The yt-dlp check can take 15 s the first time (it starts the JavaScript runtime), so the
+  // answer never waits for it: it is the last known value, and a check runs in the background.
+  let statusCheck: Promise<unknown> | undefined
   handle('spotifyStatus', async () => {
-    const youtubeStatus = await getYoutubeStatus()
+    const youtubeStatus = peekYoutubeStatus()
+    statusCheck ??= getYoutubeStatus()
+      .catch(() => undefined)
+      .finally(() => {
+        statusCheck = undefined
+      })
     return {
       ytDlp: youtubeStatus.binary,
       ffmpeg: youtubeStatus.ffmpeg,
@@ -360,7 +381,14 @@ export async function registerSpotifyHandlers(
     }
     const meta = probes.get(probeId)
     if (!meta) throw new Error(t('That link was read too long ago. Read it again.'))
-    return testSource(youtubeDeps, meta.tracks, index)
+    return testSource(
+      {
+        ...youtubeDeps,
+        log: (level, message, data) => log[level]('spotify', message, data)
+      },
+      meta.tracks,
+      index
+    )
   })
   handle('spotifyListJobs', async () => jobs.list())
   handle('spotifyWatchJob', async (_event, jobId) => {
