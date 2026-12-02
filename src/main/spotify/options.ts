@@ -1,7 +1,7 @@
 // Spotify options: <dataDir>/options.json (never holds secrets) and <dataDir>/secrets.bin (the
 // keys, encrypted). The crypto is passed in, so this module has no Electron import.
 
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import {
   DEFAULT_SPOTIFY_OPTIONS,
@@ -216,13 +216,16 @@ export function createSpotifyOptionsStore(
 ): SpotifyOptionsStore {
   const optionsFile = join(dataDir, 'options.json')
   const secretsFile = join(dataDir, 'secrets.bin')
+  // Which secrets are saved, in the clear (names only), so loading the options never reads the
+  // keychain: on macOS that can stop the app on a prompt before its window opens.
+  const namesFile = join(dataDir, 'secrets.names.json')
   // Secret writes are read-modify-write, so they run one at a time.
   let secretsQueue: Promise<unknown> = Promise.resolve()
 
   /** Empty when encryption is unavailable or the file cannot be read back (for example after the
    * keychain changed). Only a missing file or a permission error throws. */
   async function readSecrets(): Promise<Secrets> {
-    if (!crypto.isEncryptionAvailable()) return {}
+    // The file first: with no secrets saved, the keychain is never asked.
     let bytes: Buffer
     try {
       bytes = await readFile(secretsFile)
@@ -230,6 +233,7 @@ export function createSpotifyOptionsStore(
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
       throw error
     }
+    if (!crypto.isEncryptionAvailable()) return {}
     try {
       const parsed: unknown = JSON.parse(crypto.decryptString(bytes))
       const out: Secrets = {}
@@ -245,9 +249,31 @@ export function createSpotifyOptionsStore(
     }
   }
 
+  /** Which secrets are saved, without decrypting them. An install from before the names file
+   * reads the secrets once and writes it. */
+  async function savedNames(): Promise<Secrets> {
+    try {
+      await stat(secretsFile)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+      throw error
+    }
+    const names = await readJson(namesFile).catch(() => undefined)
+    if (Array.isArray(names)) {
+      const out: Secrets = {}
+      for (const which of ['spotifyApp', 'server'] as const)
+        if (names.includes(which)) out[which] = '•'
+      return out
+    }
+    const secrets = await readSecrets()
+    await updateJson(namesFile, () => Object.keys(secrets)).catch(() => {})
+    return secrets
+  }
+
   async function writeSecrets(secrets: Secrets): Promise<void> {
     if (Object.keys(secrets).length === 0) {
       await unlink(secretsFile).catch(ignoreMissing)
+      await unlink(namesFile).catch(ignoreMissing)
       return
     }
     const bytes = crypto.encryptString(JSON.stringify(secrets))
@@ -256,13 +282,14 @@ export function createSpotifyOptionsStore(
     const temporary = `${secretsFile}.${process.pid}.tmp`
     await writeFile(temporary, bytes)
     await rename(temporary, secretsFile)
+    await updateJson(namesFile, () => Object.keys(secrets))
   }
 
   return {
     async load() {
       const stored = clean(await readJson(optionsFile))
       await secretsQueue.catch(() => {})
-      return toPublic(stored, await readSecrets())
+      return toPublic(stored, await savedNames())
     },
 
     async save(patch) {
@@ -272,7 +299,7 @@ export function createSpotifyOptionsStore(
         return stored
       })
       await secretsQueue.catch(() => {})
-      return toPublic(stored, await readSecrets())
+      return toPublic(stored, await savedNames())
     },
 
     setSecret(which, value) {

@@ -77,7 +77,7 @@ import { planBlocks, planDownload, planPieces } from './plan'
 import { restoreBlocks, restorePieces, saveBlocks, type SavedBlocks } from './savedProgress'
 import { chosenFiles, finishedFiles, wantedPieces } from './torrent/files'
 import { splitUrlCredentials } from '../../shared/requestHeaders'
-import { openRequest, sealRequest } from '../secrets'
+import { sealRequest, unsealInPlace } from '../secrets'
 import { hashFile } from './checksum'
 import { probeUrl } from './probe'
 import { describeTorrent, probedTorrentFile } from './torrent/metadata'
@@ -708,7 +708,8 @@ export class DownloadManager {
     id: string,
     persisted: PersistedDownload
   ): Promise<DownloadRuntime | null> {
-    const requestPayload = openRequest(persisted.requestPayload)
+    // Still sealed: its sign-in is opened when it runs (see unsealInPlace), not while loading.
+    const requestPayload = persisted.requestPayload
     const saved: SavedBlocks = { progress: persisted.progress, complete: persisted.complete }
     let state: DownloadState
     let runtime: DownloadRuntime
@@ -858,6 +859,8 @@ export class DownloadManager {
   }
 
   async start(requestPayload: StartDownloadRequest): Promise<string> {
+    // A request kept by a group while it waited for a network is still sealed.
+    unsealInPlace(requestPayload)
     await this.initialization
     if (requestPayload.kind === 'http' && requestPayload.requestedUrl !== undefined) {
       requestPayload = { ...requestPayload, requestedUrl: webLink(requestPayload.requestedUrl) }
@@ -1131,6 +1134,7 @@ export class DownloadManager {
     current: () => boolean,
     auth?: StartHttpDownloadRequest['auth']
   ): Promise<string> {
+    unsealInPlace(runtime.requestPayload)
     const payload = auth ? { ...runtime.requestPayload, auth } : runtime.requestPayload
     const probe = await probeUrl(url, payload, () => this.networks.selectable())
     if (probe.kind !== 'http') throw new Error(t('That isn’t a link to a file'))
@@ -1203,6 +1207,7 @@ export class DownloadManager {
   async startOver(id: string): Promise<StartDownloadRequest> {
     const runtime = this.runtimes.get(id)
     if (runtime?.kind !== 'http') throw new Error(t('Only web downloads can be started over.'))
+    unsealInPlace(runtime.requestPayload)
     const payload = runtime.requestPayload
     const probe = await probeUrl(payload.url, payload, () => this.networks.selectable())
     if (probe.kind !== 'http') throw new Error(t('That link is no longer a file.'))
@@ -1722,6 +1727,7 @@ export class DownloadManager {
    * reconcile) and how many (see concurrency.ts). With no network to use, it waits for one.
    */
   private async runSteps(runtime: DownloadRuntime): Promise<void> {
+    unsealInPlace(runtime.requestPayload)
     if (runtime.stop.signal.aborted) runtime.stop = new AbortController()
     runtime.transfer.reset()
     // Speeds are this run's: nothing carries over from the last one.

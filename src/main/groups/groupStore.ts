@@ -13,7 +13,7 @@ import type {
 } from '../../shared/types'
 import { log } from '../logger'
 import { readJson, updateJson } from '../jsonFile'
-import { openRequest, sealRequest } from '../secrets'
+import { sealRequest } from '../secrets'
 
 // The groups ("Add several links" batches) and, for an auto group, the files that haven't started
 // yet: they wait here, with what it takes to start them, so the group carries on after a restart.
@@ -78,10 +78,9 @@ export class GroupStore {
   constructor(private onChange: () => void) {
     this.loaded = readJson(this.path())
       .then((parsed) => {
+        // Waiting requests stay sealed until they start (DownloadManager.start opens them), so
+        // loading never reads the keychain.
         this.saved = sanitize(parsed)
-        for (const items of Object.values(this.saved.pending)) {
-          for (const item of items) item.request = openRequest(item.request)
-        }
       })
       .catch(() => {})
   }

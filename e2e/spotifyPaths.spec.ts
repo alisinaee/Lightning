@@ -288,6 +288,41 @@ test.describe('options store', () => {
     expect((await store.load()).spotifyApp.hasSecret).toBe(false)
   })
 
+  test('loading and saving the options never asks the keychain (a macOS prompt would stop startup)', async () => {
+    const dir = await tempDir()
+    const real = fakeCrypto()
+    let asked = 0
+    const counting = {
+      isEncryptionAvailable: () => (asked++, real.isEncryptionAvailable()),
+      encryptString: (text: string) => (asked++, real.encryptString(text)),
+      decryptString: (bytes: Buffer) => (asked++, real.decryptString(bytes))
+    }
+    // No secrets saved: nothing at all.
+    const store = createSpotifyOptionsStore(dir, counting)
+    await store.load()
+    await store.save({ lyrics: 'off' })
+    expect(asked).toBe(0)
+
+    // A saved secret: load() still only says it is there; getSecret() is what decrypts.
+    await store.setSecret('spotifyApp', 'value')
+    asked = 0
+    const again = createSpotifyOptionsStore(dir, counting)
+    expect((await again.load()).spotifyApp.hasSecret).toBe(true)
+    expect((await again.load()).server.hasSecret).toBe(false)
+    expect(asked).toBe(0)
+    expect(await again.getSecret('spotifyApp')).toBe('value')
+    expect(asked).toBeGreaterThan(0)
+  })
+
+  test('an install from before the names file reads its secrets once to write it', async () => {
+    const dir = await tempDir()
+    const store = createSpotifyOptionsStore(dir, fakeCrypto())
+    await store.setSecret('server', 'token')
+    await rm(join(dir, 'secrets.names.json'))
+    expect((await store.load()).server.hasSecret).toBe(true)
+    expect(JSON.parse(await readFile(join(dir, 'secrets.names.json'), 'utf-8'))).toEqual(['server'])
+  })
+
   test('a hasSecret field in a patch is ignored', async () => {
     const dir = await tempDir()
     const store = createSpotifyOptionsStore(dir, fakeCrypto())

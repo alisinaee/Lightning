@@ -21,6 +21,20 @@ export function sealRequest<T extends RequestExtras>(request: T): T {
   return copy
 }
 
+/**
+ * Opens a sealed request where it is (see openRequest). Reading the keychain can stop the main
+ * thread on a macOS prompt ("Lightning wants to use your confidential information"), so this runs
+ * only when the download needs its sign-in: when it starts, runs or checks a new link, never while
+ * the app loads its saved downloads.
+ */
+export function unsealInPlace(request: RequestExtras): void {
+  if (!request.sealed) return
+  const opened = openRequest(request)
+  delete request.sealed
+  if (opened.auth) request.auth = opened.auth
+  if (opened.cookie) request.cookie = opened.cookie
+}
+
 /** The reverse of sealRequest; a request that was never sealed, or whose secret can no longer be
  * decrypted (another user or machine), comes back without it. */
 export function openRequest<T extends RequestExtras>(request: T): T {
