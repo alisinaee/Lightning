@@ -97,11 +97,32 @@ export function isStreamUrl(url: string): boolean {
   }
 }
 
-/** The first video link in a piece of copied text: a YouTube video, or a playlist or stream. */
+/** Video sites whose links are pages, not files: yt-dlp reads them, the file downloader can't. */
+const VIDEO_SITE_HOSTS = /(?:^|\.)tiktok\.com$/i
+
+/** A link to a video on a site yt-dlp reads, like a TikTok video or its short vm./vt. link. */
+export function isVideoSiteUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url.trim())
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      VIDEO_SITE_HOSTS.test(parsed.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
+/** A link the video downloader takes, never the file downloader: YouTube, a stream, or a video site. */
+export function isVideoUrl(url: string): boolean {
+  return isYoutubeUrl(url) || isStreamUrl(url) || isVideoSiteUrl(url)
+}
+
+/** The first video link in a piece of copied text: a YouTube video, a stream, or a video site. */
 export function videoLinkIn(text: string): string | null {
   if (!text || text.length > 4096) return null
   const words = text.trim().split(/[\s<>"']+/)
-  return words.find((word) => isYoutubeUrl(word) || isStreamUrl(word)) ?? null
+  return words.find((word) => isVideoUrl(word)) ?? null
 }
 
 export function extractYoutubeId(url: string): string | null {

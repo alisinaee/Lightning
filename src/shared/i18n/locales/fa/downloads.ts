@@ -119,6 +119,7 @@ export default {
     'پیوندی پیدا نشد. صفحه‌ای که پیوندهایش را با جاوااسکریپت می‌سازد در اینجا قابل خواندن نیست.',
   '{first}, {second}': '{first}، {second}',
   '{count} other links left out': { other: '{count} پیوند دیگر کنار گذاشته شد' },
+  '{count} videos moved to YouTube': { other: '{count} ویدیو به یوتیوب منتقل شد' },
   '{count} could not start. {reason}': '{count} مورد شروع نشد. {reason}',
   'Add several links': 'افزودن چند پیوند',
   'Choose what to download': 'انتخاب موارد دانلود',

@@ -9,7 +9,7 @@ import { log } from '../logger'
 import { needsSignIn } from '../../shared/signIn'
 import { IpcChannels } from '../../shared/ipc-channels'
 import type { ResolvedPrefs } from '../../shared/types'
-import { isYoutubeUrl, type YoutubeJob } from '../../shared/youtube'
+import { isVideoSiteUrl, isYoutubeUrl, type YoutubeJob } from '../../shared/youtube'
 import { sanitizeExtras } from '../../shared/requestHeaders'
 import { loadSettings, prefsOf } from '../settings'
 import { getYoutubeStatus, proxyArg, youtubeDataDir } from '../youtube/binary'
@@ -307,8 +307,10 @@ export async function registerYoutubeHandlers(
       if (typeof entry !== 'object' || entry === null) continue
       const item = entry as Record<string, unknown>
       const url = typeof item.url === 'string' ? item.url.trim() : ''
-      // Only YouTube addresses: the batch starts downloads with no dialog, so it must not take any site.
-      if (!isYoutubeUrl(url) || url.length > 8192 || seen.has(url)) continue
+      // Only YouTube and TikTok addresses: the batch starts downloads with no dialog, so it must not
+      // take any site.
+      if (!(isYoutubeUrl(url) || isVideoSiteUrl(url)) || url.length > 8192 || seen.has(url))
+        continue
       seen.add(url)
       const title = typeof item.title === 'string' ? item.title.trim().slice(0, 300) : ''
       await jobs.startJob({ url, title: title || url, formatId: BATCH_FORMAT, resolution: 'best' })

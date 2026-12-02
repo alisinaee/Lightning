@@ -147,6 +147,12 @@ export default {
     many: '{count} других ссылок пропущено',
     other: '{count} другой ссылки пропущено'
   },
+  '{count} videos moved to YouTube': {
+    one: '{count} видео перенесено в YouTube',
+    few: '{count} видео перенесены в YouTube',
+    many: '{count} видео перенесено в YouTube',
+    other: '{count} видео перенесено в YouTube'
+  },
   '{count} could not start. {reason}': 'Не удалось запустить: {count}. {reason}',
   'Add several links': 'Добавить несколько ссылок',
   'Choose what to download': 'Выберите, что загрузить',

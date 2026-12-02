@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lightning",
-  "version": "1.0.8",
+  "version": "1.0.10",
   "description": "Send downloads to the Lightning desktop app, which fetches them over every network at once.",
   "icons": { "16": "icons/icon.png", "48": "icons/icon.png", "128": "icons/icon.png" },
   "action": {
@@ -15,9 +15,9 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
+      "matches": ["https://www.youtube.com/*", "https://www.tiktok.com/*"],
       "js": ["i18n.js", "youtube-select.js"],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     },
     {
       "matches": ["http://*/*", "https://*/*"],

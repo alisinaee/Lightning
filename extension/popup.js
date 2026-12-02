@@ -107,7 +107,8 @@ async function sendVideo(entry) {
 
 function isYoutube(url) {
   try {
-    return new URL(url).hostname === 'www.youtube.com'
+    // The video select mode runs on YouTube and TikTok.
+    return ['www.youtube.com', 'www.tiktok.com'].includes(new URL(url).hostname)
   } catch {
     return false
   }

@@ -118,6 +118,7 @@
   }
 
   function onOver(event) {
+    if (!api.runtime?.id) return stop()
     if (ownBar(event)) return
     const target = targetOf(event)
     if (hovered && hovered !== target) hovered.classList.remove('lightning-pick-hover')
@@ -131,6 +132,8 @@
 
   /** Picking, not following: the press, the click and the double-click never reach the page. */
   function onPress(event) {
+    // The extension was reloaded or updated: this copy can no longer send, so it steps aside.
+    if (!api.runtime?.id) return stop()
     if (event.button !== 0 || ownBar(event)) return
     const target = targetOf(event)
     if (!target) return

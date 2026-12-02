@@ -484,7 +484,7 @@ api.runtime.onInstalled.addListener(async () => {
   const tabs = await api.tabs.query({ url: ['http://*/*', 'https://*/*'] }).catch(() => [])
   for (const tab of tabs) {
     if (!tab.id || tab.discarded) continue
-    const files = /^https:\/\/www\.youtube\.com\//i.test(tab.url || '')
+    const files = /^https:\/\/www\.(youtube|tiktok)\.com\//i.test(tab.url || '')
       ? ['context-capture.js', 'i18n.js', 'youtube-select.js']
       : ['context-capture.js']
     api.scripting.executeScript({ target: { tabId: tab.id }, files }).catch(() => {})
@@ -683,12 +683,12 @@ async function linksNearClick(tab, frameId) {
   if (result !== 'ok') notify(problem(result))
 }
 
-/** Turns select mode on in the page: YouTube's own on YouTube, links on any other site. The page script
+/** Turns select mode on in the page: the video one on YouTube and TikTok, links on any other site. The page script
  * is injected only when asked. */
 async function startSelect(tab, frameId) {
   if (!tab?.id) return
   try {
-    if (!frameId && /^https:\/\/(www|m)\.youtube\.com\//i.test(tab.url || '')) {
+    if (!frameId && /^https:\/\/((www|m)\.youtube|www\.tiktok)\.com\//i.test(tab.url || '')) {
       await startYoutubeSelect(tab.id)
       return
     }

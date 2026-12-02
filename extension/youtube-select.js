@@ -1,5 +1,5 @@
-// Lightning's YouTube select mode: a checkbox on each video card, and one button that sends
-// every ticked video to the desktop app's YouTube downloader. Runs only on YouTube pages.
+// Lightning's video select mode: a checkbox on each video card, and one button that sends
+// every ticked video to the desktop app's video downloader. Runs on YouTube and TikTok pages.
 ;(() => {
   if (window.__lightningSelect) return
   window.__lightningSelect = true
@@ -84,6 +84,37 @@
   style.textContent = STYLE
   ;(document.head || document.documentElement).appendChild(style)
 
+  // TikTok lists its videos as links to /@user/video/<id>, in grids that change markup often.
+  const TIKTOK = /(^|\.)tiktok\.com$/i.test(location.hostname)
+  const TIKTOK_LINK = 'a[href*="/video/"]'
+  const TIKTOK_PATH = /^\/@([^/]+)\/video\/(\d+)/
+
+  /** The TikTok video an address points to, or null. */
+  function tiktokVideo(href) {
+    let url
+    try {
+      url = new URL(href, location.href)
+    } catch {
+      return null
+    }
+    const match = url.pathname.match(TIKTOK_PATH)
+    if (!match) return null
+    return { id: match[2], url: `https://www.tiktok.com/@${match[1]}/video/${match[2]}` }
+  }
+
+  /** A TikTok card: the grid item around a video link, or the link itself. */
+  function tiktokCards() {
+    const found = new Set()
+    for (const link of document.querySelectorAll(TIKTOK_LINK)) {
+      if (!tiktokVideo(link.getAttribute('href') || '')) continue
+      // Only links that show a picture are cards; a caption or a comment's link is not.
+      if (!link.querySelector('img, picture, video') && !link.closest('[data-e2e$="-item"]'))
+        continue
+      found.add(link.closest('[data-e2e$="-item"]') || link)
+    }
+    return [...found]
+  }
+
   // The card types YouTube uses for videos in its lists, grids and search results.
   const CARD =
     'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ' +
@@ -100,6 +131,7 @@
 
   /** Every video card on the page: the classic renderers, then newer lockups not already inside one. */
   function cardsOnPage() {
+    if (TIKTOK) return tiktokCards()
     const found = [...document.querySelectorAll(CARD)]
     // A shelf or a playlist wraps other cards: only the inner ones are videos.
     for (let i = found.length - 1; i >= 0; i -= 1) {
@@ -120,6 +152,22 @@
 
   /** The video address and title on a card, or null when the card has no video link. */
   function videoOf(card) {
+    if (TIKTOK) {
+      const link = card.matches(TIKTOK_LINK) ? card : card.querySelector(TIKTOK_LINK)
+      const video = link && tiktokVideo(link.getAttribute('href') || '')
+      if (!video) return null
+      const title = (
+        card.querySelector('[data-e2e$="-desc"]')?.textContent ||
+        // The picture's text reads "<caption> created by <name> with <sound>": the caption is the title.
+        card
+          .querySelector('img[alt]')
+          ?.getAttribute('alt')
+          ?.replace(/\s+created by [\s\S]*$/, '') ||
+        link.getAttribute('aria-label') ||
+        ''
+      ).trim()
+      return { ...video, title }
+    }
     const link = [...card.querySelectorAll(LINK)].find((entry) =>
       /\/watch\?|\/shorts\//.test(entry.getAttribute('href') || '')
     )
@@ -165,6 +213,15 @@
 
   /** The video the watch page (or a Shorts page) is playing, or null on a list page. */
   function currentVideo() {
+    if (TIKTOK) {
+      const video = tiktokVideo(location.href)
+      if (!video) return null
+      const title = (
+        document.querySelector('[data-e2e="browse-video-desc"], [data-e2e="video-desc"]')
+          ?.textContent || document.title.replace(/ \| TikTok$/, '')
+      ).trim()
+      return { ...video, title }
+    }
     const url = new URL(location.href)
     const id = url.pathname.startsWith('/shorts/')
       ? (url.pathname.match(/^\/shorts\/([\w-]+)/) || [])[1]
@@ -210,7 +267,7 @@
       card.querySelectorAll('[data-lightning-box]').forEach((old) => old.remove())
       card.dataset.lightningCard = video.id
       card.setAttribute('data-lightning-card', video.id)
-      const thumb = card.querySelector(THUMB) || card
+      const thumb = (!TIKTOK && card.querySelector(THUMB)) || card
       if (getComputedStyle(thumb).position === 'static') thumb.style.position = 'relative'
 
       const box = document.createElement('span')
@@ -259,12 +316,14 @@
     window.addEventListener(
       type,
       (event) => {
-        if (!active || event.button !== 0) return
+        // A copy left behind by a reloaded extension stays out of the way of the live one.
+        if (!active || event.button !== 0 || !api.runtime?.id) return
         const card = cardFrom(event)
         const video = card && videoOf(card)
         if (!video) return
         swallow(event)
-        if (type === 'click') toggle(video, card)
+        // Only the person's own click: a click another script fires again would undo the tick.
+        if (type === 'click' && event.isTrusted) toggle(video, card)
       },
       true
     )
@@ -479,7 +538,13 @@
       else setActive(false)
     }
   })
-  document.documentElement.appendChild(toggleButton)
+  // Loaded at document_start (so its presses come before the page's and other extensions'), the
+  // button waits for the page.
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', () =>
+      document.documentElement.appendChild(toggleButton)
+    )
+  else document.documentElement.appendChild(toggleButton)
   const baseSetActive = setActive
   setActive = (on) => {
     baseSetActive(on)
