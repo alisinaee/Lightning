@@ -910,8 +910,8 @@ easy, and honest about quality.
   - A quality ladder (Hi-Res 24-bit → Lossless 16-bit → whatever it has).
 - **Validation:** magic bytes, duration within ±3 s, and the real codec, bit depth and sample
   rate from ffmpeg. A file that claims FLAC but holds lossy-band-limited audio is flagged.
-  The flag comes from a spectral check: an ffmpeg `showspectrumpic` is not needed. Use
-  `astats` and the energy above 16 kHz. If there is almost none, the file is marked "Lossless
+  The flag comes from a cheap spectral check with ffmpeg: measure the energy above 16 kHz
+  (a `highpass=f=16000,astats` pass). If there is almost none, the file is marked "Lossless
   container, lossy source" instead of Lossless.
 
 **2. "External tool" provider (Task 14):**
