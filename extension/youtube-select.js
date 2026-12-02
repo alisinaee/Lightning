@@ -8,20 +8,42 @@
 
   // Texts in Lightning's language (kept in storage by the background script), else the browser's.
   const I18N = self.LightningI18n
+  // The on-page UI (bar, toggle, checkboxes, toast) is built with ui-kit.js: a Shadow DOM in Lightning's
+  // own tokens, with the accent of the site (YouTube red, TikTok pink).
+  const kit = self.LightningKit
+  const TIKTOK = /(^|\.)tiktok\.com$/i.test(location.hostname)
+  const SITE = TIKTOK ? 'tiktok' : 'youtube'
+  let theme = ''
   let lang = I18N.pick('', api.i18n?.getUILanguage?.() || navigator.language)
   const t = (key, vars) => I18N.t(lang, key, vars)
+  /** Direction and theme of every piece of Lightning UI on the page (its language and its theme). */
+  const restyle = () => {
+    for (const host of document.querySelectorAll('lightning-ui')) {
+      host.dir = I18N.dir(lang)
+      if (theme) host.setAttribute('data-theme', theme)
+      else host.removeAttribute('data-theme')
+    }
+  }
   const relang = (saved) => {
     lang = I18N.pick(saved, api.i18n?.getUILanguage?.() || navigator.language)
+    restyle()
     if (bar || toggleButton) {
       syncToggle()
       relabelBar()
     }
   }
   api.storage.local
-    .get({ lang: '' })
-    .then((v) => relang(v.lang))
+    .get({ lang: '', theme: '' })
+    .then((v) => {
+      theme = v.theme
+      relang(v.lang)
+    })
     .catch(() => {})
   api.storage.onChanged?.addListener((changes) => {
+    if (changes.theme) {
+      theme = changes.theme.newValue || ''
+      restyle()
+    }
     if (changes.lang) relang(changes.lang.newValue)
   })
 
@@ -29,70 +51,23 @@
   // browser's YouTube sign-in to the app, say so on the page, and drop the hash.
   if (location.hostname === 'www.youtube.com' && location.hash === '#lightning-sign-in') {
     history.replaceState(null, '', location.pathname + location.search)
-    const toast = (text) => {
-      const show = () => {
-        const el = document.createElement('div')
-        el.setAttribute('role', 'status')
-        el.dir = I18N.dir(lang)
-        el.textContent = text
-        el.style.cssText =
-          'position:fixed;z-index:2147483647;top:16px;inset-inline-end:16px;max-width:320px;padding:12px 16px;border-radius:10px;background:#111;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4)'
-        document.documentElement.append(el)
-        setTimeout(() => el.remove(), 8000)
-      }
-      if (document.body) show()
-      else document.addEventListener('DOMContentLoaded', show, { once: true })
-    }
+    const toast = (text) =>
+      kit.toast({ text, kind: 'info', ms: 8000, site: 'youtube', dir: I18N.dir(lang), theme })
     api.runtime
       .sendMessage({ type: 'youtube-sign-in' })
       .then((reply) => toast(t(reply?.signedIn && reply.sent ? 'signin_ok' : 'signin_none')))
       .catch(() => toast(t('signin_none')))
   }
 
+  // Styles for the page's own elements: where the checkbox sits, the picked outline, the cards' cursor.
   const STYLE = `
-    .lightning-box {
-      position: absolute; top: 8px; left: 8px; z-index: 2000; box-sizing: border-box;
-      display: flex; align-items: center; justify-content: center;
-      width: 28px; height: 28px; margin: 0; padding: 0; cursor: pointer; border-radius: 8px;
-      border: 2px solid #fff; background: rgba(0,0,0,.6); color: #fff;
-      font: 700 17px/1 system-ui, sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.5);
-    }
-    .lightning-box:hover { border-color: #fbbf24; }
-    .lightning-box[aria-checked="true"] { background: #d97706; }
-    .lightning-box[aria-checked="true"]::before { content: '✓'; }
+    .lightning-box { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 2000; }
     .lightning-select-on [data-lightning-card] { cursor: pointer; }
     /* The preview that plays on hover is laid over the card, outside it, and would take the click. */
     .lightning-select-on ytd-video-preview, .lightning-select-on #video-preview {
       display: none !important;
     }
-    .lightning-picked { outline: 3px solid #d97706; outline-offset: 2px; border-radius: 10px; }
-    [hidden].lightning-toggle, #lightning-select-bar [hidden] { display: none !important; }
-    #lightning-select-bar button:focus-visible, #lightning-select-toggle:focus-visible,
-    .lightning-box:focus-visible {
-      outline: 2px solid #fbbf24; outline-offset: 2px;
-    }
-    #lightning-select-bar {
-      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 99999;
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px;
-      background: #1f1f1f; color: #fff; border-radius: 999px; font: 500 14px/1 system-ui, sans-serif;
-      box-shadow: 0 8px 24px rgba(0,0,0,.35);
-    }
-    #lightning-select-bar .lightning-count { min-width: 120px; }
-    #lightning-select-bar button {
-      font: 600 13px/1 system-ui, sans-serif; border: 0; border-radius: 999px;
-      padding: 9px 14px; cursor: pointer;
-    }
-    #lightning-select-bar button:disabled { opacity: .45; cursor: default; }
-    #lightning-select-bar .lightning-primary { background: #d97706; color: #fff; }
-    #lightning-select-bar .lightning-ghost { background: transparent; color: #fff; }
-    #lightning-select-bar .lightning-this[aria-pressed="true"] { background: #fff; color: #1f1f1f; }
-    #lightning-select-toggle {
-      position: fixed; right: 20px; bottom: 20px; z-index: 99998;
-      font: 600 13px/1 system-ui, sans-serif; border: 0; border-radius: 999px;
-      padding: 10px 16px; cursor: pointer; background: #d97706; color: #fff;
-      box-shadow: 0 6px 18px rgba(0,0,0,.3);
-    }
-    #lightning-select-toggle[aria-pressed="true"] { background: #1f1f1f; }
+    .lightning-picked { outline: 3px solid ${kit.accent(SITE)}; outline-offset: 2px; border-radius: 10px; }
   `
   // A copy left by an earlier load of the extension no longer answers: its controls are replaced.
   document.documentElement.classList.remove('lightning-select-on')
@@ -104,12 +79,9 @@
     card.classList.remove('lightning-picked')
     card.removeAttribute('data-lightning-card')
   }
-  const style = document.createElement('style')
-  style.textContent = STYLE
-  ;(document.head || document.documentElement).appendChild(style)
+  kit.pageStyle(STYLE)
 
   // TikTok lists its videos as links to /@user/video/<id>, in grids that change markup often.
-  const TIKTOK = /(^|\.)tiktok\.com$/i.test(location.hostname)
   const TIKTOK_LINK = 'a[href*="/video/"]'
   const TIKTOK_PATH = /^\/@([^/]+)\/video\/(\d+)/
 
@@ -294,12 +266,15 @@
       const thumb = (!TIKTOK && card.querySelector(THUMB)) || card
       if (getComputedStyle(thumb).position === 'static') thumb.style.position = 'relative'
 
-      const box = document.createElement('span')
-      box.setAttribute('role', 'checkbox')
-      box.tabIndex = 0
+      // The ui-kit checkbox is its own Shadow-DOM host: role, tabindex and aria-checked sit on the host,
+      // so the presses below (which swallow the page's) and the keyboard code read it like a plain element.
+      const box = kit.checkbox({
+        label: t('yt_aria', { t: video.title || t('yt_video') }),
+        site: SITE,
+        dir: I18N.dir(lang)
+      }).host
       box.setAttribute('data-lightning-box', video.id)
-      box.setAttribute('aria-label', t('yt_aria', { t: video.title || t('yt_video') }))
-      box.className = 'lightning-box'
+      box.classList.add('lightning-box')
       thumb.appendChild(box)
       setCheck(box, selected.has(video.id))
     }
@@ -390,7 +365,7 @@
           : `${t('yt_n', { n: count })}${count >= MAX_BATCH ? ' ' + t('yt_max') : ''}`
       )
     }
-    setText(bar.send, count > 0 ? t('yt_dl_n', { n: count }) : t('yt_dl'))
+    bar.send.setLabel(count > 0 ? t('yt_dl_n', { n: count }) : t('yt_dl'))
     bar.send.disabled = count === 0 || busy
     bar.clear.disabled = count === 0 || busy
     bar.invert.disabled = loaded === 0 || busy
@@ -402,11 +377,11 @@
 
   function relabelBar() {
     if (!bar) return
-    bar.selectAll.textContent = t('yt_all')
-    bar.invert.textContent = t('yt_invert')
-    bar.clear.textContent = t('yt_clear')
-    bar.done.textContent = t('yt_done')
-    bar.this.textContent = t('yt_this')
+    bar.selectAll.setLabel(t('yt_all'))
+    bar.invert.setLabel(t('yt_invert'))
+    bar.clear.setLabel(t('yt_clear'))
+    bar.done.setLabel(t('yt_done'))
+    bar.this.setLabel(t('yt_this'))
     bar.root.dir = I18N.dir(lang)
     updateBar()
   }
@@ -432,13 +407,9 @@
     updateBar()
   }
 
-  function button(label, className, onClick) {
-    const node = document.createElement('button')
-    node.type = 'button'
-    node.textContent = label
-    node.className = className
-    node.addEventListener('click', onClick)
-    return node
+  /** A kit button; `variant` is 'primary' or 'ghost'. */
+  function button(variant, onClick) {
+    return kit.button({ variant, onClick })
   }
 
   /** Every decorated card on the page, with its video. */
@@ -480,20 +451,26 @@
 
   function mountBar() {
     if (bar) return
-    const root = document.createElement('div')
-    root.id = 'lightning-select-bar'
-    const count = document.createElement('span')
-    count.className = 'lightning-count'
-    const thisOne = button('', 'lightning-ghost lightning-this', toggleCurrent)
+    const surface = kit.bar({ id: 'lightning-select-bar', site: SITE, dir: I18N.dir(lang), theme })
+    const thisOne = button('ghost', toggleCurrent)
     thisOne.setAttribute('aria-pressed', 'false')
-    const selectAll = button('', 'lightning-ghost', selectAllLoaded)
-    const invert = button('', 'lightning-ghost', invertSelection)
-    const clear = button('', 'lightning-ghost', clearSelection)
-    const send = button('', 'lightning-primary', sendSelected)
-    const done = button('', 'lightning-ghost', () => setActive(false))
-    root.append(count, thisOne, selectAll, invert, clear, send, done)
-    document.documentElement.appendChild(root)
-    bar = { root, count, selectAll, invert, clear, send, done, this: thisOne }
+    const selectAll = button('ghost', selectAllLoaded)
+    const invert = button('ghost', invertSelection)
+    const clear = button('ghost', clearSelection)
+    const send = button('primary', sendSelected)
+    const done = button('ghost', () => setActive(false))
+    surface.actions.append(thisOne, selectAll, invert, clear, send, done)
+    document.documentElement.appendChild(surface.host)
+    bar = {
+      root: surface.host,
+      count: surface.count,
+      selectAll,
+      invert,
+      clear,
+      send,
+      done,
+      this: thisOne
+    }
     relabelBar()
   }
 
@@ -536,12 +513,19 @@
   }
 
   // The small button that turns select mode on or off, always visible on YouTube pages.
-  const toggleButton = button(t('yt_toggle'), 'lightning-toggle', () => setActive(!active))
-  toggleButton.id = 'lightning-select-toggle'
-  toggleButton.setAttribute('aria-pressed', 'false')
+  const toggleControl = button('primary', () => setActive(!active))
+  const toggleButton = kit.floating({
+    id: 'lightning-select-toggle',
+    site: SITE,
+    dir: I18N.dir(lang),
+    theme,
+    button: toggleControl
+  }).host
+  toggleControl.setAttribute('aria-pressed', 'false')
+  toggleControl.setLabel(t('yt_toggle'))
   const syncToggle = () => {
-    toggleButton.setAttribute('aria-pressed', String(active))
-    toggleButton.textContent = active ? t('yt_stop') : t('yt_toggle')
+    toggleControl.setAttribute('aria-pressed', String(active))
+    toggleControl.setLabel(active ? t('yt_stop') : t('yt_toggle'))
     // While the bar is up, "Done" is the way out, so the toggle steps aside.
     toggleButton.hidden = active
   }

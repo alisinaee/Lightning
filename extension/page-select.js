@@ -9,51 +9,39 @@
 
   // Texts in Lightning's language (kept in storage by the background script), else the browser's.
   const I18N = self.LightningI18n
+  // The bar is built with ui-kit.js: a Shadow DOM in Lightning's own tokens, so the page cannot restyle it.
+  const kit = self.LightningKit
+  let theme = ''
   let lang = I18N.pick('', api.i18n?.getUILanguage?.() || navigator.language)
   const t = (key, vars) => I18N.t(lang, key, vars)
   const picked = new Map() // url -> element
   let hovered = null
   const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'dblclick', 'click']
 
-  const STYLE = document.createElement('style')
-  STYLE.textContent = `
-    .lightning-pick-hover { outline: 3px dashed #d97706 !important; outline-offset: 2px !important; cursor: copy !important; }
-    .lightning-pick-on { outline: 3px solid #d97706 !important; outline-offset: 2px !important; }
-    #lightning-pick-bar {
-      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 2147483647;
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px;
-      background: #1f1f1f; color: #fff; border-radius: 999px; font: 500 14px/1 system-ui, sans-serif;
-      box-shadow: 0 8px 24px rgba(0,0,0,.35);
-    }
-    #lightning-pick-bar button {
-      font: 600 13px/1 system-ui, sans-serif; border: 0; border-radius: 999px; padding: 9px 14px; cursor: pointer;
-    }
-    #lightning-pick-bar button:disabled { opacity: .45; cursor: default; }
-    #lightning-pick-bar .lightning-primary { background: #d97706; color: #fff; }
-    #lightning-pick-bar .lightning-secondary { background: #3a3a3a; color: #fff; }
-  `
-  document.documentElement.appendChild(STYLE)
+  // Styles for the page's own elements: the outline on what can be picked and on what is picked.
+  const accent = kit.accent('default')
+  const removeStyle = kit.pageStyle(`
+    .lightning-pick-hover { outline: 3px dashed ${accent} !important; outline-offset: 2px !important; cursor: copy !important; }
+    .lightning-pick-on { outline: 3px solid ${accent} !important; outline-offset: 2px !important; }
+  `)
 
-  const bar = document.createElement('div')
-  bar.id = 'lightning-pick-bar'
-  bar.innerHTML =
-    '<span class="lightning-count"></span>' +
-    '<button class="lightning-primary" type="button"></button>' +
-    '<button class="lightning-secondary lightning-all" type="button"></button>' +
-    '<button class="lightning-secondary lightning-cancel" type="button"></button>'
+  const surface = kit.bar({ id: 'lightning-pick-bar', dir: I18N.dir(lang) })
+  const sendButton = kit.button({ variant: 'primary', icon: 'bolt' })
+  const allButton = kit.button({ variant: 'secondary' })
+  const cancelButton = kit.button({ variant: 'ghost' })
+  surface.actions.append(sendButton, allButton, cancelButton)
+  const bar = surface.host
   document.documentElement.appendChild(bar)
-  const countLabel = bar.querySelector('.lightning-count')
-  const sendButton = bar.querySelector('.lightning-primary')
-  const allButton = bar.querySelector('.lightning-all')
-  const cancelButton = bar.querySelector('.lightning-cancel')
+  const countLabel = surface.count
 
   let status = null // 'sending' | 'sent' | 'fail' | a message from Lightning
 
   function relabel() {
     bar.dir = I18N.dir(lang)
-    sendButton.textContent = t('ps_send')
-    allButton.textContent = t('ps_all')
-    cancelButton.textContent = t('ps_cancel')
+    surface.setTheme(theme)
+    sendButton.setLabel(t('ps_send'))
+    allButton.setLabel(t('ps_all'))
+    cancelButton.setLabel(t('ps_cancel'))
   }
 
   function refresh(message) {
@@ -76,8 +64,11 @@
     refresh()
   }
   api.storage.local
-    .get({ lang: '' })
-    .then((v) => relang(v.lang))
+    .get({ lang: '', theme: '' })
+    .then((v) => {
+      theme = v.theme
+      relang(v.lang)
+    })
     .catch(() => {})
 
   /** The link or media an event is about. A page often lays something over its links (a badge, a
@@ -176,7 +167,7 @@
     if (hovered) hovered.classList.remove('lightning-pick-hover')
     picked.clear()
     bar.remove()
-    STYLE.remove()
+    removeStyle()
     window.__lightningPick = false
   }
 

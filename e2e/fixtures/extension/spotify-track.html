@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Never Gonna Give You Up | Spotify</title>
+    <!-- Representative of open.spotify.com's client-rendered markup (the web player draws it with JavaScript, so
+     curl sees none of it). Only what Lightning reads is kept. The test ids and roles come from the web
+     player's own code: tracklist-row, internal-track-link, entityTitle, playlist-tracklist, album-tracklist,
+     action-bar-row. Rows sit in a role="row" wrapper, as the player renders them. -->
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        background: #121212;
+        color: #fff;
+      }
+      main {
+        padding: 24px;
+      }
+      [data-testid='action-bar-row'] {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 0;
+      }
+      [data-testid='tracklist-row']:hover {
+        background: #2a2a2a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="main">
+      <div class="Root">
+        <main aria-label="Never Gonna Give You Up">
+          <section data-testid="track-page">
+            <div class="header">
+              <div data-testid="entityTitle"><h1>Never Gonna Give You Up</h1></div>
+              <span>Rick Astley · 1987 · 3:33</span>
+            </div>
+            <div data-testid="action-bar-row">
+              <button data-testid="play-button" aria-label="Play">Play</button
+              ><button aria-label="Save to Your Library">Save</button
+              ><button data-testid="more-button" aria-label="More options">...</button>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

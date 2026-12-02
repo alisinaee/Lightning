@@ -3,12 +3,20 @@
 const api = typeof browser !== 'undefined' ? browser : chrome
 // Texts and the video finder (Firefox loads them from the manifest's scripts list; a Chromium service
 // worker imports them).
-if (typeof importScripts === 'function') importScripts('i18n.js', 'media.js')
+if (typeof importScripts === 'function') importScripts('i18n.js', 'media.js', 'spotify-ref.js')
 const I18N = self.LightningI18n
 const MEDIA = self.LightningMedia
+const SPOT = self.LightningSpotify
 
 const PORTS = [17891, 17892, 17893, 17894, 17895, 17896, 17897, 17898, 17899, 17900]
-const DEFAULTS = { enabled: true, key: '', minSizeMB: 0, excluded: '', videoCookies: 'save' }
+const DEFAULTS = {
+  enabled: true,
+  key: '',
+  minSizeMB: 0,
+  excluded: '',
+  videoCookies: 'save',
+  spotifyStart: false
+}
 
 let cachedPort = null
 // What the app said at its last ping (its version and the extension version it carries).
@@ -113,6 +121,14 @@ async function rememberLanguage(code) {
   lang = I18N.pick(next, uiLanguage())
 }
 
+/** Keeps Lightning's theme ('light' or 'dark') when /v1/config reports one; the popup and the page UI
+ * follow the browser's own setting otherwise. */
+async function rememberTheme(value) {
+  const next = value === 'light' || value === 'dark' ? value : ''
+  const { theme } = await api.storage.local.get({ theme: '' })
+  if (next !== theme) await api.storage.local.set({ theme: next })
+}
+
 // The features answer is kept for half a minute: the menus and every download ask for it.
 const FEATURES_TTL_MS = 30000
 let featuresCache = null
@@ -139,6 +155,7 @@ async function loadFeatures() {
     if (!response.ok) return all
     const config = await response.json()
     await rememberLanguage(config.language)
+    await rememberTheme(config.theme)
     return { ...all, ...config }
   } catch {
     return all
@@ -151,7 +168,9 @@ const MENU_TITLES = {
   'lightning-select': 'm_select',
   'lightning-near': 'm_near',
   'lightning-clipboard': 'm_clip',
-  'lightning-video': 'm_video'
+  'lightning-video': 'm_video',
+  'lightning-spotify': 'm_spotify',
+  'lightning-spotify-page': 'm_spotify'
 }
 
 /** Shows or hides the right-click items to match Settings. */
@@ -166,6 +185,8 @@ async function refreshMenus() {
   update('lightning-near', on.menuScan)
   update('lightning-clipboard', on.menuScan)
   update('lightning-video', on.menuDownload)
+  update('lightning-spotify', on.menuDownload)
+  update('lightning-spotify-page', on.menuDownload)
   return on
 }
 
@@ -372,7 +393,8 @@ async function sendFreshYoutubeSignIn() {
   const mode = await videoCookieMode('https://www.youtube.com/')
   const share = mode === 'save' || mode === 'send'
   const cookies = share ? await cookiesFor(['https://www.youtube.com/']) : []
-  await callApp('/v1/cookies', { mode: share ? mode : 'none', cookies })
+  const reply = await callApp('/v1/cookies', { mode: share ? mode : 'none', cookies })
+  if (share && reply.result === 'ok') await api.storage.local.set({ signInAt: Date.now() })
 }
 
 /** The "Get sign-in from browser" button in Lightning opens youtube.com; the page asks for this.
@@ -382,6 +404,7 @@ async function sendSignInFromPage() {
   const signedIn = cookies.some((c) => c.name === 'SID' || c.name === '__Secure-3PSID')
   if (!signedIn) return { signedIn: false }
   const reply = await callApp('/v1/cookies', { mode: 'save', cookies })
+  if (reply.result === 'ok') await api.storage.local.set({ signInAt: Date.now() })
   return { signedIn: true, sent: reply.result === 'ok' }
 }
 
@@ -486,8 +509,33 @@ api.runtime.onInstalled.addListener(async () => {
     contexts: ['page', 'frame'],
     documentUrlPatterns: ['http://*/*', 'https://*/*']
   })
+  // A Spotify track, album or playlist link (the `spotify:` URIs go through the item above).
+  api.contextMenus.create({
+    id: 'lightning-spotify',
+    title: tr(MENU_TITLES['lightning-spotify']),
+    contexts: ['link'],
+    targetUrlPatterns: SPOT.patterns
+  })
+  // The Spotify page itself, when it is a track, album or playlist.
+  api.contextMenus.create({
+    id: 'lightning-spotify-page',
+    title: tr(MENU_TITLES['lightning-spotify-page']),
+    contexts: ['page'],
+    documentUrlPatterns: SPOT.patterns
+  })
   await refreshMenus()
 })
+
+// After an update (or a reload of the unpacked folder) the popup says so once.
+api.runtime.onInstalled.addListener(async (details) => {
+  if (details?.reason === 'update')
+    await api.storage.local.set({ updatedTo: api.runtime.getManifest().version })
+})
+
+// The files each page script needs, in the order the manifest loads them.
+const KIT_FILES = ['i18n.js', 'tokens.js', 'ui-kit.js']
+const SELECT_FILES = [...KIT_FILES, 'youtube-select.js']
+const SPOTIFY_FILES = [...KIT_FILES, 'spotify-ref.js', 'spotify-page.js']
 
 // Pages already open get the page scripts too: theirs stopped answering when the extension was loaded.
 api.runtime.onInstalled.addListener(async () => {
@@ -495,8 +543,10 @@ api.runtime.onInstalled.addListener(async () => {
   for (const tab of tabs) {
     if (!tab.id || tab.discarded) continue
     const files = /^https:\/\/www\.(youtube|tiktok)\.com\//i.test(tab.url || '')
-      ? ['context-capture.js', 'i18n.js', 'youtube-select.js']
-      : ['context-capture.js']
+      ? ['context-capture.js', ...SELECT_FILES]
+      : /^https:\/\/open\.spotify\.com\//i.test(tab.url || '')
+        ? ['context-capture.js', ...SPOTIFY_FILES]
+        : ['context-capture.js']
     api.scripting.executeScript({ target: { tabId: tab.id }, files }).catch(() => {})
   }
 })
@@ -626,6 +676,20 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
     return
   }
   if (!on.menuDownload) return
+  if (info.menuItemId === 'lightning-spotify' || info.menuItemId === 'lightning-spotify-page') {
+    const ref = SPOT.parse(
+      info.menuItemId === 'lightning-spotify' ? info.linkUrl : info.pageUrl || tab?.url
+    )
+    if (!ref) return
+    notify((await sendSpotify(ref)).message)
+    return
+  }
+  // A Spotify link or `spotify:` URI goes to the Spotify section, whichever item it was picked from.
+  const spotifyLink = SPOT.parse(info.linkUrl)
+  if (spotifyLink) {
+    notify((await sendSpotify(spotifyLink)).message)
+    return
+  }
   // A <video> whose source is a blob (a player's own stream) cannot be downloaded itself: the page is sent.
   if (info.mediaType === 'video' && !isHttpAddress(info.srcUrl)) {
     const youtube = await clickedYoutubeVideo(info, tab)
@@ -704,7 +768,7 @@ async function startSelect(tab, frameId) {
     }
     await api.scripting.executeScript({
       target: frameId ? { tabId: tab.id, frameIds: [frameId] } : { tabId: tab.id },
-      files: ['i18n.js', 'page-select.js']
+      files: [...KIT_FILES, 'page-select.js']
     })
   } catch {
     notify(tr('n_cantselect'))
@@ -719,9 +783,59 @@ async function startYoutubeSelect(tabId) {
     // The page was open before the extension: put the script in, then switch the mode on.
     await api.scripting.executeScript({
       target: { tabId },
-      files: ['i18n.js', 'youtube-select.js']
+      files: SELECT_FILES
     })
     await api.tabs.sendMessage(tabId, message, { frameId: 0 })
+  }
+}
+
+/** Sends a Spotify track, album or playlist (or some of its tracks) to Lightning. The answer's message is
+ * what to show: the counts when the app started the download itself, "Opened in Lightning" otherwise. */
+async function sendSpotify(ref, trackIds, start) {
+  const payload = { url: ref.url }
+  if (Array.isArray(trackIds) && trackIds.length > 0)
+    payload.trackIds = trackIds.filter((id) => /^[A-Za-z0-9]{10,32}$/.test(id)).slice(0, 2000)
+  if (start ?? (await settings()).spotifyStart) payload.start = true
+  const { result, body } = await callApp('/v1/spotify', payload)
+  if (result !== 'ok') return { result, message: problem(result) }
+  const started = body?.started
+  if (!started) return { result, message: tr('sp_opened') }
+  const sent = tr(started.queued === 1 ? 'sp_sent_one' : 'sp_sent_n', { n: started.queued })
+  const message =
+    started.skipped > 0 ? `${sent} · ${tr('sp_skipped', { k: started.skipped })}` : sent
+  return { result, started, message }
+}
+
+/** Turns the Spotify select mode on in a tab, putting the page script in when the page was open before. */
+async function startSpotifySelect(tabId) {
+  const message = { type: 'spotify-select', on: true }
+  try {
+    await api.tabs.sendMessage(tabId, message, { frameId: 0 })
+  } catch {
+    await api.scripting.executeScript({ target: { tabId }, files: SPOTIFY_FILES })
+    await api.tabs.sendMessage(tabId, message, { frameId: 0 })
+  }
+}
+
+/** The last jobs Lightning shows (read-only). Asking never starts the app. 'unavailable' is an older
+ * Lightning without the route. */
+async function fetchActivity() {
+  const { key } = await settings()
+  const port = await findPort()
+  if (!port) return { result: 'down' }
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/v1/activity`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(2000)
+    })
+    if (response.status === 404) return { result: 'unavailable' }
+    if (response.status === 401) return { result: 'key' }
+    if (!response.ok) return { result: 'error' }
+    const { jobs } = await response.json()
+    return { result: 'ok', jobs: Array.isArray(jobs) ? jobs.slice(0, 5) : [] }
+  } catch {
+    cachedPort = null
+    return { result: 'down' }
   }
 }
 
@@ -875,6 +989,45 @@ api.runtime.onMessage.addListener((message, _sender, respond) => {
     if (!page) return false
     sendVideoPage(page, message.title, page).then((result) =>
       respond({ result, message: result === 'ok' ? tr('v_sent') : problem(result) })
+    )
+    return true
+  }
+  // The Spotify page script (and the popup) send a page, or some of its tracks, to Lightning.
+  if (message?.type === 'spotify-send') {
+    const ref = SPOT.parse(message.url || _sender?.tab?.url)
+    if (!ref) return false
+    sendSpotify(ref, message.trackIds, message.start).then(respond, () =>
+      respond({ result: 'error', message: tr('sp_fail') })
+    )
+    return true
+  }
+  if (message?.type === 'spotify-select-tab') {
+    startSpotifySelect(message.tabId)
+      .catch(() => notify(tr('n_cantselect')))
+      .then(() => respond({ ok: true }))
+    return true
+  }
+  // The popup's "Download video" on a YouTube or TikTok page.
+  if (message?.type === 'page-download') {
+    const page = isHttpAddress(message.pageUrl) ? message.pageUrl : ''
+    if (!page) return false
+    const sent = isYoutubeHost(page)
+      ? handOver(youtubeVideo(page) || page, page)
+      : sendVideoPage(page, message.title, page)
+    sent.then((result) =>
+      respond({ result, message: result === 'ok' ? tr('v_sent') : problem(result) })
+    )
+    return true
+  }
+  if (message?.type === 'activity') {
+    fetchActivity().then(respond)
+    return true
+  }
+  // A Recent row in the popup: Lightning comes forward on that job.
+  if (message?.type === 'focus-job') {
+    postToApp('/v1/focus', { kind: message.kind, id: message.id }).then(
+      (result) => respond({ result }),
+      () => respond({ result: 'error' })
     )
     return true
   }

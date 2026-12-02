@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Lightning</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body class="options" data-site="">
+    <header class="head">
+      <img src="icons/icon.png" alt="" width="28" height="28" />
+      <h1 data-i18n="opt_title"></h1>
+    </header>
+
+    <section class="card" aria-labelledby="dl-h">
+      <h2 id="dl-h" class="card-title" data-i18n="opt_dl"></h2>
+      <label class="switch-row">
+        <span class="grow">
+          <span class="row-title" data-i18n="takeover"></span>
+          <span class="row-sub" data-i18n="takeover_h"></span>
+        </span>
+        <input id="enabled" type="checkbox" role="switch" />
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="field"
+        ><span data-i18n="vc"></span>
+        <select id="videoCookies">
+          <option value="save" data-i18n="vc_save"></option>
+          <option value="saved" data-i18n="vc_saved"></option>
+          <option value="none" data-i18n="vc_none"></option>
+        </select>
+      </label>
+      <label class="field"
+        ><span data-i18n="minsize"></span>
+        <input id="minSizeMB" type="number" min="0" step="1" inputmode="numeric" />
+      </label>
+      <label class="field"
+        ><span data-i18n="excluded"></span>
+        <textarea id="excluded" rows="4" spellcheck="false" dir="ltr"></textarea>
+      </label>
+    </section>
+
+    <section class="card" aria-labelledby="sp-h">
+      <h2 id="sp-h" class="card-title" data-i18n="opt_spotify"></h2>
+      <label class="switch-row">
+        <span class="grow">
+          <span class="row-title" data-i18n="opt_sp_start"></span>
+          <span class="row-sub" data-i18n="opt_sp_start_h"></span>
+        </span>
+        <input id="spotifyStart" type="checkbox" role="switch" />
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section class="card" aria-labelledby="pair-h">
+      <h2 id="pair-h" class="card-title" data-i18n="opt_pair"></h2>
+      <label class="field"
+        ><span data-i18n="manual"></span>
+        <input
+          id="key"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          data-i18n-ph="key_ph"
+        />
+      </label>
+      <div class="row-actions">
+        <button id="repair" type="button" class="btn">
+          <span class="spin" aria-hidden="true"></span>
+          <span data-i18n="repair"></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="how-h">
+      <h2 id="how-h" class="card-title" data-i18n="how"></h2>
+      <ul class="how">
+        <li data-i18n="how1"></li>
+        <li data-i18n="how2"></li>
+        <li data-i18n="how3"></li>
+      </ul>
+    </section>
+
+    <div id="state" class="save-state" role="status" aria-live="polite"></div>
+
+    <script src="i18n.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

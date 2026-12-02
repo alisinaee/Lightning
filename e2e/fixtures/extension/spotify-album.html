@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dark Side of the Moon | Spotify</title>
+    <!-- Representative of open.spotify.com's client-rendered markup (the web player draws it with JavaScript, so
+     curl sees none of it). Only what Lightning reads is kept. The test ids and roles come from the web
+     player's own code: tracklist-row, internal-track-link, entityTitle, playlist-tracklist, album-tracklist,
+     action-bar-row. Rows sit in a role="row" wrapper, as the player renders them. -->
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        background: #121212;
+        color: #fff;
+      }
+      main {
+        padding: 24px;
+      }
+      [data-testid='action-bar-row'] {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 0;
+      }
+      [data-testid='tracklist-row']:hover {
+        background: #2a2a2a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="main">
+      <div class="Root">
+        <main aria-label="Dark Side of the Moon">
+          <section data-testid="album-page">
+            <div class="header">
+              <div data-testid="entityTitle"><h1>Dark Side of the Moon</h1></div>
+              <span>1973 · 3 songs, 12 min</span>
+            </div>
+            <div data-testid="action-bar-row">
+              <button data-testid="play-button" aria-label="Play">Play</button
+              ><button aria-label="Save to Your Library">Save</button
+              ><button data-testid="more-button" aria-label="More options">...</button>
+            </div>
+            <div data-testid="album-tracklist" role="grid" aria-rowcount="4" aria-colcount="4">
+              <div role="presentation">
+                <div role="row" aria-rowindex="1">
+                  <div role="columnheader">#</div>
+                  <div role="columnheader">Title</div>
+                </div>
+              </div>
+              <div role="rowgroup">
+                <div role="presentation" style="height: 56px">
+                  <div role="row" aria-rowindex="2" aria-selected="false">
+                    <div
+                      data-testid="tracklist-row"
+                      class="trackListRow"
+                      draggable="true"
+                      style="
+                        display: grid;
+                        grid-template-columns: 16px 4fr 2fr 1fr;
+                        height: 56px;
+                        align-items: center;
+                        padding: 0 16px;
+                      "
+                    >
+                      <div role="gridcell" aria-colindex="1" tabindex="-1">
+                        <span class="index">1</span>
+                      </div>
+                      <div role="gridcell" aria-colindex="2" tabindex="-1">
+                        <div>
+                          <a data-testid="internal-track-link" href="/track/4uLU6hMCjMI75M1A2tKUQC"
+                            ><div class="title">Never Gonna Give You Up</div></a
+                          >
+                          <span
+                            ><a href="/artist/0gxyHStUsqpMadRV0Di1Qt" draggable="true"
+                              >Rick Astley</a
+                            ></span
+                          >
+                        </div>
+                      </div>
+                      <div role="gridcell" aria-colindex="3" tabindex="-1"><span>Album</span></div>
+                      <div role="gridcell" aria-colindex="4" tabindex="-1"><span>3:32</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div role="presentation" style="height: 56px">
+                  <div role="row" aria-rowindex="3" aria-selected="false">
+                    <div
+                      data-testid="tracklist-row"
+                      class="trackListRow"
+                      draggable="true"
+                      style="
+                        display: grid;
+                        grid-template-columns: 16px 4fr 2fr 1fr;
+                        height: 56px;
+                        align-items: center;
+                        padding: 0 16px;
+                      "
+                    >
+                      <div role="gridcell" aria-colindex="1" tabindex="-1">
+                        <span class="index">2</span>
+                      </div>
+                      <div role="gridcell" aria-colindex="2" tabindex="-1">
+                        <div>
+                          <a data-testid="internal-track-link" href="/track/7qiZfU4dY1lWllzX7mPBI3"
+                            ><div class="title">Shape of You</div></a
+                          >
+                          <span
+                            ><a href="/artist/0gxyHStUsqpMadRV0Di1Qt" draggable="true"
+                              >Ed Sheeran</a
+                            ></span
+                          >
+                        </div>
+                      </div>
+                      <div role="gridcell" aria-colindex="3" tabindex="-1"><span>Album</span></div>
+                      <div role="gridcell" aria-colindex="4" tabindex="-1"><span>3:32</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div role="presentation" style="height: 56px">
+                  <div role="row" aria-rowindex="4" aria-selected="false">
+                    <div
+                      data-testid="tracklist-row"
+                      class="trackListRow"
+                      draggable="true"
+                      style="
+                        display: grid;
+                        grid-template-columns: 16px 4fr 2fr 1fr;
+                        height: 56px;
+                        align-items: center;
+                        padding: 0 16px;
+                      "
+                    >
+                      <div role="gridcell" aria-colindex="1" tabindex="-1">
+                        <span class="index">3</span>
+                      </div>
+                      <div role="gridcell" aria-colindex="2" tabindex="-1">
+                        <div>
+                          <a data-testid="internal-track-link" href="/track/0VjIjW4GlUZAMYd2vXMi3b"
+                            ><div class="title">Blinding Lights</div></a
+                          >
+                          <span
+                            ><a href="/artist/0gxyHStUsqpMadRV0Di1Qt" draggable="true"
+                              >The Weeknd</a
+                            ></span
+                          >
+                        </div>
+                      </div>
+                      <div role="gridcell" aria-colindex="3" tabindex="-1"><span>Album</span></div>
+                      <div role="gridcell" aria-colindex="4" tabindex="-1"><span>3:32</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

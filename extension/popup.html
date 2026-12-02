@@ -3,45 +3,83 @@
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
-  <body>
-    <header>
-      <img src="icons/icon.png" alt="" width="22" height="22" />
+  <body data-site="">
+    <header class="head">
+      <img src="icons/icon.png" alt="" width="24" height="24" />
       <h1>Lightning</h1>
-      <span id="ver" class="ver"></span>
+      <button id="chip" type="button" class="chip" data-state="checking">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="chip-text"></span>
+      </button>
+      <button id="gear" type="button" class="icon-btn" data-i18n-label="settings">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2" />
+          <path
+            d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.9-1.5-1.9-3.3-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14.1 2h-3.8l-.4 2.1a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-1.9 3.3L5 10.5a7.6 7.6 0 0 0 0 3l-1.9 1.5 1.9 3.3 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.1h3.8l.4-2.1a7.6 7.6 0 0 0 2.6-1.5l2.3.9 1.9-3.3z"
+          />
+        </svg>
+      </button>
     </header>
 
-    <section id="card" class="card status" data-state="checking" aria-live="polite">
-      <span class="dot" aria-hidden="true"></span>
-      <div class="grow">
-        <div id="st-title" class="st-title"></div>
-        <div id="st-hint" class="st-hint"></div>
-        <div class="st-actions">
-          <button id="retry" class="btn primary" data-i18n="retry" hidden></button>
-          <button id="repair" class="btn" data-i18n="repair" hidden></button>
-        </div>
-        <div id="repair-msg" class="st-hint" hidden></div>
-      </div>
-    </section>
-
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <div id="update" class="notice" hidden data-i18n="upd"></div>
 
-    <details id="manual" class="card fold" hidden>
-      <summary data-i18n="manual"></summary>
-      <div class="fold-body">
-        <input
-          id="key"
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          data-i18n-ph="key_ph"
-        />
-        <button id="save-key" class="btn" data-i18n="save_key"></button>
+    <!-- Shown when Lightning is not running, not paired, or the key is wrong. -->
+    <section id="conn" class="card" hidden aria-live="polite">
+      <div id="conn-title" class="card-title"></div>
+      <div id="conn-hint" class="hint"></div>
+      <div class="row-actions">
+        <button id="open" type="button" class="btn primary" hidden>
+          <span class="spin" aria-hidden="true"></span>
+          <span data-i18n="act_open"></span>
+        </button>
+        <button id="pair" type="button" class="btn primary" hidden>
+          <span class="spin" aria-hidden="true"></span>
+          <span data-i18n="act_pair"></span>
+        </button>
+        <button id="retry" type="button" class="btn" hidden>
+          <span class="spin" aria-hidden="true"></span>
+          <span id="retry-text"></span>
+        </button>
       </div>
-    </details>
+      <div id="conn-msg" class="hint" hidden></div>
+    </section>
 
-    <section class="card">
+    <section id="page" class="card" aria-labelledby="page-h">
+      <h2 id="page-h" class="card-title" data-i18n="pg_h"></h2>
+      <div id="page-hint" class="hint" hidden></div>
+      <div id="page-actions" class="actions"></div>
+      <div id="page-msg" class="msg" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="videos-card" class="card" hidden aria-labelledby="videos-h">
+      <h2 id="videos-h" class="card-title" data-i18n="files_h"></h2>
+      <ul id="video-list" class="videos"></ul>
+      <div id="videos-none" class="hint" data-i18n="files_none" hidden></div>
+    </section>
+
+    <section id="signin" class="card" aria-labelledby="signin-h">
+      <h2 id="signin-h" class="card-title" data-i18n="si_h"></h2>
+      <div class="split">
+        <div id="signin-when" class="hint grow"></div>
+        <button id="signin-send" type="button" class="btn">
+          <span class="spin" aria-hidden="true"></span>
+          <span data-i18n="si_btn"></span>
+        </button>
+      </div>
+      <div id="signin-msg" class="msg" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="recent" class="card" hidden aria-labelledby="recent-h">
+      <h2 id="recent-h" class="card-title" data-i18n="rc_h"></h2>
+      <ul id="recent-list" class="recent"></ul>
+      <div id="recent-none" class="hint" data-i18n="rc_none" hidden></div>
+    </section>
+
+    <footer class="foot">
       <label class="switch-row">
         <span class="grow">
           <span class="row-title" data-i18n="takeover"></span>
@@ -50,63 +88,11 @@
         <input id="enabled" type="checkbox" role="switch" />
         <span class="switch" aria-hidden="true"></span>
       </label>
-      <div class="actions">
-        <button id="scan" class="action" disabled>
-          <span class="row-title" data-i18n="scan"></span>
-          <span class="row-sub" data-i18n="scan_h"></span>
-        </button>
-        <button id="yt" class="action" hidden>
-          <span class="row-title" data-i18n="yt"></span>
-          <span class="row-sub" data-i18n="yt_h"></span>
-        </button>
-        <button id="find" class="action" hidden>
-          <span class="row-title" data-i18n="find"></span>
-          <span class="row-sub" data-i18n="find_h"></span>
-        </button>
-      </div>
-    </section>
-
-    <section id="videos-card" class="card" hidden>
-      <div class="row-title" data-i18n="videos_h"></div>
-      <ul id="video-list" class="videos"></ul>
-      <div id="videos-none" class="st-hint" data-i18n="videos_none" hidden></div>
-      <div id="video-msg" class="st-hint" hidden></div>
-    </section>
-
-    <details class="card fold">
-      <summary data-i18n="options"></summary>
-      <div class="fold-body">
-        <label class="field"
-          ><span data-i18n="vc"></span>
-          <select id="videoCookies">
-            <option value="save" data-i18n="vc_save"></option>
-            <option value="saved" data-i18n="vc_saved"></option>
-            <option value="none" data-i18n="vc_none"></option>
-          </select>
-        </label>
-        <label class="field"
-          ><span data-i18n="minsize"></span>
-          <input id="minSizeMB" type="number" min="0" step="1" />
-        </label>
-        <label class="field"
-          ><span data-i18n="excluded"></span>
-          <textarea id="excluded" rows="3" spellcheck="false" dir="ltr"></textarea>
-        </label>
-        <button id="save" class="btn primary" data-i18n="save"></button>
-        <span id="saved" class="saved" hidden data-i18n="saved"></span>
-      </div>
-    </details>
-
-    <details class="card fold">
-      <summary data-i18n="how"></summary>
-      <ul class="fold-body how">
-        <li data-i18n="how1"></li>
-        <li data-i18n="how2"></li>
-        <li data-i18n="how3"></li>
-      </ul>
-    </details>
+      <span id="ver" class="ver"></span>
+    </footer>
 
     <script src="i18n.js"></script>
+    <script src="spotify-ref.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

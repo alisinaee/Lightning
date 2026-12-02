@@ -1,23 +1,39 @@
 {
   "manifest_version": 3,
   "name": "Lightning",
-  "version": "1.0.11",
+  "version": "1.1.0",
   "description": "Send downloads to the Lightning desktop app, which fetches them over every network at once.",
-  "icons": { "16": "icons/icon.png", "48": "icons/icon.png", "128": "icons/icon.png" },
+  "icons": {
+    "16": "icons/icon.png",
+    "48": "icons/icon.png",
+    "128": "icons/icon.png"
+  },
   "action": {
     "default_title": "Lightning",
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon.png", "32": "icons/icon.png" }
+    "default_icon": {
+      "16": "icons/icon.png",
+      "32": "icons/icon.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "background": {
     "service_worker": "background.js",
-    "scripts": ["i18n.js", "media.js", "background.js"]
+    "scripts": ["i18n.js", "media.js", "spotify-ref.js", "background.js"]
   },
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*", "https://www.tiktok.com/*"],
-      "js": ["i18n.js", "youtube-select.js"],
+      "js": ["i18n.js", "tokens.js", "ui-kit.js", "youtube-select.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["i18n.js", "tokens.js", "ui-kit.js", "spotify-ref.js", "spotify-page.js"],
+      "run_at": "document_idle"
     },
     {
       "matches": ["http://*/*", "https://*/*"],
@@ -38,6 +54,9 @@
   ],
   "host_permissions": ["http://*/*", "https://*/*"],
   "browser_specific_settings": {
-    "gecko": { "id": "lightning-extension@lightning.app", "strict_min_version": "121.0" }
+    "gecko": {
+      "id": "lightning-extension@lightning.app",
+      "strict_min_version": "121.0"
+    }
   }
 }

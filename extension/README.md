@@ -27,12 +27,26 @@ It talks to Lightning over `127.0.0.1` only. Lightning must be running.
      unsigned extensions → **Add Temporary Extension** → the folder (removed when Safari quits).
 3. The extension pairs by itself from `pairing.json`. Pasting the key in its popup (Enter the key manually) still works.
 
-The popup shows one clear state (Lightning not running, not paired, wrong key, connected), the
-on/off switch for taking over downloads, quick actions (scan this page, select videos on YouTube)
-and the options. It speaks English, Persian (right to left) and Russian: Lightning's language
-setting when it reports one, else the browser's language. If Lightning carries a newer extension
-than the one loaded, the popup says to click Reload on the browser's extensions page.
+The popup shows one clear state in a chip (connected with the app's version, not running, pairing needed),
+a **This page** card that adapts to the site (YouTube and TikTok: download the video or select several;
+Spotify: download the playlist, album or track, or select tracks; any other page: find media, select links, and
+the files found), the YouTube sign-in with **Send fresh sign-in**, and the last jobs in Lightning. The
+**Options** (take over downloads, video cookies, minimum size, never-for-these-sites, Spotify "download right
+away", the pairing key) are on the options page, opened from the gear, and save as you change them. It speaks
+English, Persian (right to left) and Russian: Lightning's language setting when it reports one, else the
+browser's language. If Lightning carries a newer extension than the one loaded, the popup says to click Reload
+on the browser's extensions page.
 
 In YouTube select mode, pick videos on any list or search page, or use **This video** on a watch page.
+
+On open.spotify.com a **Download with Lightning** button sits in the page header (a floating pill when Spotify's
+markup changes), **Select tracks** puts a checkbox on each row with a sticky "N selected · Download" bar, and a
+small icon on each row downloads that one track. Right-click a Spotify link, a `spotify:` link or the page for
+the same. Lightning's Spotify section opens with those tracks ticked; with "Download right away" on, it starts at
+once and the page shows how many were sent and how many were skipped as already downloaded.
+
+The on-page UI (`ui-kit.js`) and the popup use Lightning's own colours, radius and type. They are generated from
+the app's stylesheet: run `node scripts/extension-tokens.mjs` after changing the app's tokens (`--check` tells
+whether `tokens.css` and `tokens.js` are out of date).
 
 If Lightning is not running, the browser downloads the file itself as usual.
