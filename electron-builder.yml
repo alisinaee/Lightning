@@ -5,6 +5,9 @@ protocols:
   - name: Lightning
     schemes: [lightning]
 afterPack: scripts/check-torrent-package.mjs
+# On a Mac with a "Lightning Local" signing identity, the app is signed with it so the keychain
+# keeps trusting it across updates (see the script).
+afterSign: scripts/sign-mac-local.mjs
 directories:
   buildResources: build
 files:
