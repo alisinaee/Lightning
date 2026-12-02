@@ -94,7 +94,8 @@ export const SpotifyGroupRow = memo(function SpotifyGroupRow({
   const info = describeSpotifyJob(job)
   const running = job.status === 'running' || job.status === 'queued'
   const finished = job.status === 'completed'
-  const failed = job.counts.failed > 0 || job.status === 'error'
+  // Failed tracks and tracks with no match can both be tried again (matching improves over time).
+  const failed = job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
   const Chevron = expanded ? ChevronDown : ChevronRight
   const title = job.title
   const detail = [
@@ -107,19 +108,20 @@ export const SpotifyGroupRow = memo(function SpotifyGroupRow({
     .join(' · ')
 
   // The main action: open the folder when done, retry when failed, pause or resume otherwise.
-  const primary: { label: string; icon: Icon; run: () => void } | null = finished
-    ? {
-        label: t('Show in Folder'),
-        icon: FolderOpen,
-        run: () => void window.lightning.spotifyReveal(job.id)
-      }
-    : running
-      ? { label: t('Pause'), icon: Pause, run: () => void pause([job.id]) }
-      : job.status === 'paused' || job.status === 'held'
-        ? { label: t('Resume'), icon: Play, run: () => void resume([job.id]) }
-        : failed
-          ? { label: t('Retry failed'), icon: RotateCw, run: () => void retry(job.id) }
-          : null
+  const primary: { label: string; icon: Icon; run: () => void } | null =
+    finished && !failed
+      ? {
+          label: t('Show in Folder'),
+          icon: FolderOpen,
+          run: () => void window.lightning.spotifyReveal(job.id)
+        }
+      : running
+        ? { label: t('Pause'), icon: Pause, run: () => void pause([job.id]) }
+        : job.status === 'paused' || job.status === 'held'
+          ? { label: t('Resume'), icon: Play, run: () => void resume([job.id]) }
+          : failed
+            ? { label: t('Try again'), icon: RotateCw, run: () => void retry(job.id) }
+            : null
 
   const actions: RowAction[] = [
     {
@@ -135,7 +137,7 @@ export const SpotifyGroupRow = memo(function SpotifyGroupRow({
       ? [{ id: 'resume', label: t('Resume'), icon: Play, run: () => void resume([job.id]) }]
       : []),
     ...(failed
-      ? [{ id: 'retry', label: t('Retry failed'), icon: RotateCw, run: () => void retry(job.id) }]
+      ? [{ id: 'retry', label: t('Try again'), icon: RotateCw, run: () => void retry(job.id) }]
       : []),
     {
       id: 'export',

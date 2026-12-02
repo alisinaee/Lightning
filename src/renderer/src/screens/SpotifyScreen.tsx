@@ -145,7 +145,9 @@ export function SpotifyScreen({
   const allListedChosen = visible.length > 0 && chosen.length === visible.length
   const pausable = chosen.filter((job) => job.status === 'running' || job.status === 'queued')
   const resumable = chosen.filter((job) => job.status === 'paused' || job.status === 'held')
-  const retryable = chosen.filter((job) => job.counts.failed > 0 || job.status === 'error')
+  const retryable = chosen.filter(
+    (job) => job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
+  )
   const cancellable = pausable
 
   // Keyboard, as on the other lists: Esc clears, Ctrl/⌘+A takes every collection listed.
@@ -182,7 +184,9 @@ export function SpotifyScreen({
   // Running, paused and failed collections among those listed: what the top bar acts on.
   const running = visible.filter((job) => job.status === 'running' || job.status === 'queued')
   const pausedAll = visible.filter((job) => job.status === 'paused')
-  const failedAll = visible.filter((job) => job.counts.failed > 0 || job.status === 'error')
+  const failedAll = visible.filter(
+    (job) => job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
+  )
 
   const toggleAll = (on: boolean): void => setSelected(on ? new Set(listedIds) : new Set())
 
