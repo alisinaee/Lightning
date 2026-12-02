@@ -766,3 +766,213 @@ used by `e2e/download.spec.ts`).
 | 15 Smoke and release | 1–13 | S |
 
 Tasks 2, 3 and 5 don't depend on each other, so they can be done in parallel after Task 1.
+
+---
+
+# Phase 2 (planned 2026-12-02)
+
+Shipped since phase 1 (rc.49 → rc.55):
+- format choice, duplicate warning and source test in the add dialog
+- YouTube's own search API, with YouTube Music tried first
+- fresh sign-in from the extension, and the "Get sign-in from browser" button
+- recall-based matching
+- SoundCloud as a second source
+- yt-dlp's onedir build on macOS (0.2 s start instead of 16 s)
+- WebM/Opus accepted by the file check
+
+Phase 2 has three tracks. They are independent and can run in parallel, except where noted.
+
+## P2-A. Spotify on the web, in the extension
+
+**Goal:** on `open.spotify.com`, one click sends a track, album or playlist (or a selection of
+tracks) to Lightning's Spotify section. It works the same way the YouTube and TikTok select
+mode does today.
+
+**Content script `extension/spotify-page.js`:**
+- **Where it runs:** add `https://open.spotify.com/*` to `content_scripts` in `manifest.json`,
+  at `document_idle`, using `i18n.js`.
+- **Header button:** a floating "Download with Lightning" button sits in the page header area,
+  anchored to Spotify's action bar (`[data-testid="action-bar-row"]`). It falls back to a fixed
+  pill at the bottom-right when that selector misses. It sends the current page's canonical
+  URL (from `location.pathname`: `/track|album|playlist/<id>`).
+- **Select mode:** a checkbox is added to each track row (`[data-testid="tracklist-row"]`, or
+  `[role="row"]` inside `[data-testid="playlist-tracklist"]`). There is one sticky bar: "N
+  selected · Download". It sends `{ url, indexes }` or `{ trackIds }`. The selector set lives in
+  one table at the top of the file, so a Spotify markup change is a one-line fix.
+- **Track row menu:** a small Lightning icon appears on row hover, to download that one track.
+- **Watching the page:** a `MutationObserver` reacts to client-side navigation (Spotify is a
+  SPA), with a 300 ms debounce, and removes itself when the page leaves a supported route.
+
+**Right-click menu (`background.js`):**
+- "Download with Lightning (Spotify)" on links that match `open.spotify.com/(track|album|playlist)/…`
+  and on `spotify:` URIs.
+- It is also on the page itself when the tab is on one of those routes.
+
+**App side:**
+- **New route:** `POST /v1/spotify` in `src/main/localApi.ts`, body
+  `{ url, trackIds?: string[], start?: boolean }`. It sits behind the same feature flags as
+  video, and each call is validated with `parseSpotifyRef`.
+- **The dialog:** without `start`, it opens the Spotify add dialog with the URL, and `trackIds`
+  pre-selects exactly those rows. A new optional `preselect` in the `spotify-link` app command
+  carries them.
+- **"Download now" (`start: true`):** it starts straight away with the saved format and
+  folder, as the YouTube batch route does, and reports through the tray.
+- **Duplicate rule:** the extension shows the app's answer, for example "Sent 37 tracks · 5
+  already downloaded, skipped". The route returns the counts from `spotifyCheckExisting`.
+
+**Popup:** on a Spotify tab, the popup's top action is "Download this playlist/album/track",
+with a count when the page exposes one, and "Select tracks…".
+
+**Tests:**
+- Node specs for the route (validation, preselect, start) with a fake job manager.
+- A static spec in `e2e/` that runs `spotify-page.js` against saved HTML fixtures of a track
+  page, an album and a playlist (jsdom is not available, so use Playwright's `page.setContent`
+  in a plain browser context; no Electron window). It checks that buttons and checkboxes
+  appear and that the right message is sent.
+
+**Done when:** on a real playlist page in Arc, Select → 5 rows → Download opens Lightning's
+dialog with exactly those 5 ticked, and "Download now" starts them.
+
+## P2-B. Extension: modern UI and UX, in step with the app
+
+**Goal:** the popup and the on-page UI look and behave like Lightning itself (same tokens,
+typography, radius, motion and accent per site) and do more with fewer clicks.
+
+**1. Design tokens shared with the app:**
+- A build step, `scripts/extension-tokens.mjs`, reads the app's CSS variables (colours,
+  radius, spacing, font stack, focus ring) and writes `extension/tokens.css`. `popup.css` and
+  the injected UI (in a Shadow DOM, so pages can't restyle it) use only those variables.
+- Light and dark follow the browser (`prefers-color-scheme`).
+- The accent follows the site, like the app's sections: YouTube `#e53935`, TikTok
+  `#fe2c55`, Spotify `#1db954`, everything else the app accent.
+
+**2. Popup layout** (360 px wide, one column, top to bottom):
+- **Header:** Lightning logo, the connection chip (Connected · Lightning 1.0.0-rc.xx / Not
+  running → "Open Lightning" / Pairing needed → "Pair"), and a settings gear.
+- **This page card:** it changes with the site:
+  - **YouTube or TikTok:** Download video, Select videos.
+  - **Spotify:** Download playlist/album/track, Select tracks.
+  - **Any page:** Find media on this page, plus a list of found files with size, type and a
+    Download button each.
+- **Sign-in card:** "YouTube sign-in: saved in Lightning · 2 min ago" with "Send fresh
+  sign-in". It is the same action as the app's "Get sign-in from browser" button.
+- **Recent card:** the last 5 jobs from Lightning, with progress bars, through a new local API
+  route `GET /v1/activity`. It is read-only, and clicking a row focuses that job in the app.
+- **Options:** cookie mode, minimum size, never-for-these-sites. These move to an options page
+  (`options.html`, opened from the gear) with live saving, so there is no Save button any more.
+
+**3. UX rules:**
+- Every action gives feedback in place within 150 ms: a spinner on the button, then a check
+  or an error with a fix.
+- No action needs the popup to stay open: work continues in `background.js`, and the result
+  comes as a notification.
+- **Keyboard:** Tab order and Enter/Space work on every control; Esc closes the page overlays.
+- Strings are added to the extension's `i18n.js` for en, fa and ru. The fa layout is RTL with
+  logical CSS.
+- **Accessibility:** `aria-live` for status, visible focus rings, contrast checked (4.5:1).
+
+**4. Behaviour in step with the app:**
+- The extension reads the app's language and theme from the existing settings response
+  (`features()`), so it matches what the user chose in Lightning.
+- The extension version and the app's bundled version keep the same "reload when newer" rule as
+  today. Add a visible "Updated to 1.0.x" toast after a reload.
+
+**Files:**
+- `popup.html`, `popup.css` and `popup.js` are rewritten in plain modules, with no framework.
+  The extension stays dependency-free.
+- `options.html` and `options.js` are new.
+- `ui-kit.js` is new: a small Shadow-DOM component kit (button, chip, toast, checkbox, bar)
+  shared by `youtube-select.js`, `page-select.js` and `spotify-page.js`.
+
+**Tests:**
+- Playwright runs the popup HTML in a plain Chromium context with `chrome.*` stubbed, so no
+  extension install is needed. It renders each state (connected, not running, pairing, each
+  site card).
+- An axe-core check, if it can be added without a runtime dependency (dev only).
+
+**Done when:** the popup and the in-page bars match the app's look in light and dark, en and fa,
+and every action from the old popup is still reachable.
+
+## P2-C. Lossless and hi-res audio
+
+**Where we stand (unchanged from decisions D1/D2):** Lightning does not ship lossless mirror
+lists or remote manifests, and does not decrypt or bypass any service's DRM. Lossless
+therefore comes from sources the user owns or runs. The work here makes that path first-class,
+easy, and honest about quality.
+
+**1. "Your own server" provider (Task 14, now scheduled):**
+- **Contract:** `GET {base}/v1/track?isrc=&spotifyId=&quality=hires|lossless`, with Bearer key
+  → audio, or 404.
+- **Options:**
+  - A connection test that fetches the server's `/v1/health` and shows its name and the
+    qualities it offers.
+  - A "Prefer for lossless" switch.
+  - A quality ladder (Hi-Res 24-bit → Lossless 16-bit → whatever it has).
+- **Validation:** magic bytes, duration within ±3 s, and the real codec, bit depth and sample
+  rate from ffmpeg. A file that claims FLAC but holds lossy-band-limited audio is flagged.
+  The flag comes from a spectral check: an ffmpeg `showspectrumpic` is not needed. Use
+  `astats` and the energy above 16 kHz. If there is almost none, the file is marked "Lossless
+  container, lossy source" instead of Lossless.
+
+**2. "External tool" provider (Task 14):**
+- **Contract:** a user-installed executable chosen with a file picker, a fixed argument
+  template, no shell, a 10-minute timeout, and exactly one audio file out. It then goes through
+  the same validation as above.
+- **Presets:** a "Presets" menu can import a preset JSON (tool name, argument template,
+  expected output) that the user brings. Lightning ships the format and no presets for
+  third-party services.
+
+**3. Local library:**
+- **Setting:** a "Use my music library" option. Point it at folders (for example a FLAC
+  collection).
+- **Index:** Lightning indexes them once: tags (ISRC, artist, title, duration) through ffmpeg,
+  stored in `userData/spotify/library-index.json` and refreshed incrementally on file changes.
+- **Matching:** a Spotify track that matches an indexed file (ISRC first, then artist + title
+  + duration ±2 s) is copied or linked from there instead of downloaded.
+- **Why:** this is the most reliable lossless path for people who already own the music.
+
+**4. Output and quality UI:**
+- **Containers:** FLAC and ALAC (M4A) come back as choices, enabled only when the chosen source
+  can give lossless. No transcode from lossy to lossless, ever (D9).
+- **Hi-res options:** keep the original sample rate and bit depth; or "Make it 16/44.1"
+  (dither with `aresample=resampler=soxr:dither_method=triangular`) for players that can't
+  play 24/96. ALAC is written by ffmpeg `-c:a alac`, with tags and cover as for M4A.
+- **Badges:**
+  - Lossy sources stay neutral: `OPUS 140k · YouTube`.
+  - Lossless sources get the accent: `FLAC 16/44.1 · Lossless`, `FLAC 24/96 · Hi-Res`.
+  - The add dialog's Source row shows the best quality each enabled source can give for the
+    test track.
+- **Per-job quality rule:**
+  - "Best available": try the sources in order and keep the highest quality.
+  - "Lossless only": tracks without a lossless source become "No lossless source" (and can
+    be retried later, or downloaded lossy with one click).
+  - "Fastest": first source that works.
+
+**5. Tests:**
+- Server provider against a fixture server: HTML-200, a 30 s preview, a redirect to another
+  host, a fake FLAC (band-limited), and real 16- and 24-bit files.
+- Tool provider: arguments with quotes and spaces, zero or two output files.
+- Library index: ISRC and fuzzy matching.
+- ALAC and 16/44.1 conversion.
+- The quality-rule state machine.
+
+**Done when:** with a test server serving real FLAC, a playlist downloads as `FLAC 24/96 ·
+Hi-Res` where available and falls back according to the rule. The badges and the log show
+the real quality of every file.
+
+## Order and size
+
+| Item | Depends on | Size |
+|---|---|---|
+| P2-A route + dialog preselect | – | M |
+| P2-A content script + menus | route | M |
+| P2-B tokens + ui-kit | – | M |
+| P2-B popup + options page | ui-kit | L |
+| P2-A on-page UI on ui-kit | ui-kit, content script | S |
+| P2-C server + tool providers | – | M |
+| P2-C quality check + ALAC + hi-res options | providers | M |
+| P2-C local library index | – | M |
+| P2-C quality rule + UI | all P2-C | M |
+
+These can run in parallel from the start: the P2-A route, the P2-B tokens, and the P2-C
+providers and library.
