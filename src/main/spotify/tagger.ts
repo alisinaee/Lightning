@@ -27,10 +27,13 @@ export interface TagFileOptions {
   trackTotal?: number
   /** A JPEG or PNG on disk. */
   coverFile?: string
-  /** 'keep' copies the source codec; 'mp3' re-encodes to MP3 at `mp3Bitrate`. */
-  container: 'keep' | 'mp3'
+  /** 'keep' copies the source codec; 'mp3' re-encodes to MP3 at `mp3Bitrate`; 'flac' and 'alac'
+   * re-encode a lossless source (ALAC goes into an M4A). Never use them on a lossy source. */
+  container: 'keep' | 'mp3' | 'flac' | 'alac'
   /** kb/s for 'mp3' (default 320). */
   mp3Bitrate?: number
+  /** With 'flac' or 'alac': 16-bit / 44.1 kHz with triangular dither. */
+  to1644?: boolean
   comment: string
   lyrics?: string
   signal?: AbortSignal
@@ -92,6 +95,32 @@ export function imageMime(image: Buffer): string | null {
   return null
 }
 
+const soxrSupport = new Map<string, Promise<boolean>>()
+
+/** Whether this ffmpeg was built with libsoxr (ffmpeg-static is not). */
+export function hasSoxr(ffmpegPath: string): Promise<boolean> {
+  let known = soxrSupport.get(ffmpegPath)
+  if (!known) {
+    known = new Promise<boolean>((resolve) => {
+      execFile(
+        ffmpegPath,
+        ['-hide_banner', '-buildconf'],
+        { maxBuffer: 1024 * 1024, windowsHide: true },
+        (_error, stdout, stderr) => resolve(/--enable-libsoxr/.test(`${stdout}${stderr}`))
+      )
+    })
+    soxrSupport.set(ffmpegPath, known)
+  }
+  return known
+}
+
+/** The filter that takes a hi-res file to 44.1 kHz with triangular dither (soxr when built in). */
+export function downconvertFilter(soxr: boolean): string {
+  return soxr
+    ? 'aresample=resampler=soxr:osr=44100:dither_method=triangular'
+    : 'aresample=osr=44100:dither_method=triangular'
+}
+
 function runFfmpeg(ffmpegPath: string, args: string[], signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -111,7 +140,16 @@ export async function tagFile(opts: TagFileOptions): Promise<void> {
   const { meta, trackTotal, container, signal } = opts
   const sourceExt = extname(opts.input).toLowerCase()
   // YouTube's Opus arrives in WebM; it is copied into an Ogg .opus file, which tags properly.
-  const outExt = container === 'mp3' ? '.mp3' : sourceExt === '.webm' ? '.opus' : sourceExt
+  const outExt =
+    container === 'mp3'
+      ? '.mp3'
+      : container === 'flac'
+        ? '.flac'
+        : container === 'alac'
+          ? '.m4a'
+          : sourceExt === '.webm'
+            ? '.opus'
+            : sourceExt
   const format = FORMATS[outExt]
   const isOgg = format === 'ogg'
   const tmpFinal = `${opts.finalPath}.lightning-tmp${outExt}`
@@ -159,6 +197,16 @@ export async function tagFile(opts: TagFileOptions): Promise<void> {
     }
     if (container === 'mp3') {
       args.push('-c:a', 'libmp3lame', '-b:a', `${opts.mp3Bitrate ?? 320}k`)
+    } else if (container === 'flac' || container === 'alac') {
+      args.push('-c:a', container)
+      if (opts.to1644) {
+        args.push(
+          '-af',
+          downconvertFilter(await hasSoxr(opts.ffmpegPath)),
+          '-sample_fmt',
+          container === 'alac' ? 's16p' : 's16'
+        )
+      }
     } else {
       args.push('-c:a', 'copy')
     }

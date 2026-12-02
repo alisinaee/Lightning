@@ -1,6 +1,6 @@
-import { statfs } from 'node:fs/promises'
+import { readFile, statfs } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
-import { app, dialog, safeStorage, shell, type BrowserWindow } from 'electron'
+import { app, dialog, net, safeStorage, shell, type BrowserWindow } from 'electron'
 import { t } from '../../shared/i18n'
 import { IpcChannels } from '../../shared/ipc-channels'
 import {
@@ -9,8 +9,11 @@ import {
   type SpotifyJobSummary,
   type SpotifyMetaErrorCode,
   SPOTIFY_MP3_BITRATES,
+  SPOTIFY_QUALITY_RULES,
   type SpotifyMp3Bitrate,
+  type SpotifyQualityRule,
   type SpotifyOptions,
+  type SpotifyJobContainer,
   type SpotifyProbeProgress,
   type SpotifyProbeResult,
   type SpotifyTrackPatch,
@@ -32,10 +35,15 @@ import { resolveRef } from '../spotify/refs'
 import { createSpotifyOptionsStore } from '../spotify/options'
 import { createLibrary } from '../spotify/library'
 import { findExisting } from '../spotify/existing'
+import { startFromBrowser, type BrowserStartResult } from '../spotify/fromBrowser'
 import { testSource } from '../spotify/sourceTest'
 import { createSignInAssist } from '../spotify/signInAssist'
 import { freshSignInBroker } from '../youtube/signInBroker'
 import { jobDir } from '../spotify/paths'
+import { createLocalLibrary } from '../spotify/localLibrary'
+import { createLibraryProvider } from '../spotify/providers/library'
+import { createServerProvider, testServer } from '../spotify/providers/server'
+import { createToolProvider, parseToolPreset } from '../spotify/providers/tool'
 import { createSoundcloudProvider } from '../spotify/providers/soundcloud'
 import { createYoutubeProvider } from '../spotify/providers/youtube'
 import { createTrackSearch } from '../spotify/trackSearch'
@@ -122,6 +130,10 @@ function metaErrorCode(error: unknown): { code: SpotifyMetaErrorCode; message?: 
 }
 
 export interface SpotifyHandlers {
+  /** The browser extension's "Download now": reads the link and starts a job with the saved options. */
+  startFromLink(url: string, trackIds?: string[]): Promise<BrowserStartResult>
+  /** Every job (for the extension's activity list). */
+  jobList(): SpotifyJobSummary[]
   dispose(): Promise<void>
 }
 
@@ -184,6 +196,35 @@ export async function registerSpotifyHandlers(
     log: (level, message, data) => log[level]('spotify', message, data)
   })
 
+  // Your own server, your own tool and your own music folders (D1: Lightning ships no addresses).
+  const serverFetch = (
+    url: string,
+    init: { headers: Record<string, string>; signal: AbortSignal; redirect: 'manual' }
+  ): Promise<Response> => net.fetch(url, init)
+  const server = createServerProvider({
+    baseUrl: () => current.server.baseUrl,
+    key: () => options.getSecret('server').catch(() => undefined),
+    fetch: serverFetch,
+    log: (level, message, data) => log[level]('spotify', message, data)
+  })
+  const tool = createToolProvider({
+    path: () => current.tool.path,
+    args: () => current.tool.args,
+    expects: () => current.tool.expects,
+    quality: () => (current.hiresMode === '16-44' ? 'lossless' : 'hires'),
+    log: (level, message, data) => log[level]('spotify', message, data)
+  })
+  const localLibrary = createLocalLibrary({
+    file: join(dataDir, 'library-index.json'),
+    ffmpegPath: () => ffmpegExecutable(),
+    log: (message, data) => log.info('spotify', message, data)
+  })
+  await localLibrary.load().catch((error: unknown) => log.warn('spotify', 'index not read', error))
+  const libraryProvider = createLibraryProvider({
+    library: localLibrary,
+    folders: () => current.libraryFolders
+  })
+
   // Pushes
   const throttler = createJobThrottler<SpotifyJobSummary>({
     getWindow,
@@ -216,7 +257,7 @@ export async function registerSpotifyHandlers(
     dataDir,
     options,
     library,
-    providers: [youtube, soundcloud],
+    providers: [youtube, soundcloud, server, tool, libraryProvider],
     ffmpegPath: () => ffmpegExecutable(),
     log: (message, data) => log.info('spotify', message, data),
     coverFile: (url, signal) => coverFile(url, join(dataDir, 'covers'), signal, getBytes),
@@ -246,6 +287,12 @@ export async function registerSpotifyHandlers(
     }
   })
   await jobs.load()
+  // The music library is indexed in the background at start; only changed files are read.
+  if (current.libraryFolders.length > 0) {
+    void localLibrary
+      .refresh(current.libraryFolders)
+      .catch((error: unknown) => log.warn('spotify', 'library scan failed', error))
+  }
 
   // A hold lifts by itself when its cause is fixed: new YouTube sign-in options, or yt-dlp back.
   const offYoutubeOptions = onYoutubeOptionsSaved(() => jobs.releaseHold('youtube-signin'))
@@ -369,16 +416,17 @@ export async function registerSpotifyHandlers(
       }
     }
     const dir = folderArg(request.dir)
-    let container: 'auto' | 'm4a' | 'mp3' | undefined
+    let container: SpotifyJobContainer | undefined
     if (request.container !== undefined) {
-      if (
-        request.container !== 'auto' &&
-        request.container !== 'm4a' &&
-        request.container !== 'mp3'
-      ) {
+      if (!['auto', 'm4a', 'mp3', 'flac', 'alac'].includes(request.container)) {
         throw new Error('Invalid format.')
       }
       container = request.container
+    }
+    let qualityRule: SpotifyQualityRule | undefined
+    if (request.qualityRule !== undefined) {
+      if (!SPOTIFY_QUALITY_RULES.includes(request.qualityRule)) throw new Error('Invalid quality.')
+      qualityRule = request.qualityRule
     }
     let mp3Bitrate: SpotifyMp3Bitrate | undefined
     if (request.mp3Bitrate !== undefined) {
@@ -387,7 +435,7 @@ export async function registerSpotifyHandlers(
       }
       mp3Bitrate = request.mp3Bitrate as SpotifyMp3Bitrate
     }
-    const started = await jobs.start(meta, selected, dir, { container, mp3Bitrate })
+    const started = await jobs.start(meta, selected, dir, { container, mp3Bitrate, qualityRule })
     probes.discard(request.probeId)
     return started
   })
@@ -432,9 +480,11 @@ export async function registerSpotifyHandlers(
   handle('spotifyPause', async (_event, jobIds) => jobs.pause(ids(jobIds)))
   handle('spotifyResume', async (_event, jobIds) => jobs.resume(ids(jobIds)))
   handle('spotifyCancel', async (_event, jobIds) => jobs.cancel(ids(jobIds)))
-  handle('spotifyRetry', async (_event, jobId, retryIndexes) => {
+  handle('spotifyRetry', async (_event, jobId, retryIndexes, rule) => {
     if (!isId(jobId)) throw new Error('Invalid job.')
-    jobs.retry(jobId, retryIndexes === undefined ? undefined : indexes(retryIndexes))
+    if (rule !== undefined && !SPOTIFY_QUALITY_RULES.includes(rule))
+      throw new Error('Invalid quality.')
+    jobs.retry(jobId, retryIndexes === undefined ? undefined : indexes(retryIndexes), rule)
   })
   handle('spotifyRemove', async (_event, jobIds, removeOptions) => {
     const list = ids(jobIds)
@@ -464,7 +514,13 @@ export async function registerSpotifyHandlers(
   handle('spotifyGetOptions', async () => (current = await options.load()))
   handle('spotifySetOptions', async (_event, patch) => {
     if (!isObject(patch)) throw new Error('Invalid options.')
+    const before = current.libraryFolders.join('\0')
     current = await options.save(patch)
+    if (current.libraryFolders.join('\0') !== before) {
+      void localLibrary
+        .refresh(current.libraryFolders)
+        .catch((error: unknown) => log.warn('spotify', 'library scan failed', error))
+    }
     return current
   })
   handle('spotifySetSecret', async (_event, which, value) => {
@@ -508,6 +564,45 @@ export async function registerSpotifyHandlers(
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
 
+  handle('spotifyTestServer', async () => {
+    current = await options.load()
+    return testServer({
+      fetch: serverFetch,
+      baseUrl: current.server.baseUrl,
+      key: await options.getSecret('server').catch(() => undefined)
+    })
+  })
+  handle('spotifyImportPreset', async () => {
+    const window = getWindow()
+    if (!window) return null
+    const result = await dialog.showOpenDialog(window, {
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    try {
+      const raw = await readFile(result.filePaths[0], 'utf-8')
+      if (raw.length > 64 * 1024) throw new Error('large')
+      const preset = parseToolPreset(JSON.parse(raw))
+      return preset
+        ? { ok: true as const, preset }
+        : { ok: false as const, error: t('This is not a tool preset.') }
+    } catch {
+      return { ok: false as const, error: t('This file could not be read as a tool preset.') }
+    }
+  })
+  handle('spotifyLibraryStatus', async () => ({
+    indexed: localLibrary.count(),
+    scanning: localLibrary.scanning()
+  }))
+  handle('spotifyLibraryScan', async () => {
+    current = await options.load()
+    await localLibrary
+      .refresh(current.libraryFolders)
+      .catch((error: unknown) => log.warn('spotify', 'library scan failed', error))
+    return { indexed: localLibrary.count(), scanning: localLibrary.scanning() }
+  })
+
   /** Asks Spotify for a client-credentials token. Null when the key works, else why not. */
   async function testAppKey(clientId: string, clientSecret: string): Promise<string | null> {
     if (!clientId) return t('Enter the client ID first.')
@@ -539,6 +634,43 @@ export async function registerSpotifyHandlers(
   }
 
   return {
+    startFromLink: (url, trackIds) =>
+      startFromBrowser(
+        {
+          probe: async (link) => {
+            const ref = await resolveRef(link, fetchSpotify)
+            if (!ref) throw new SpotifyMetaError('not-found', 'Not a Spotify link.')
+            if ('unsupported' in ref)
+              throw new SpotifyMetaError('unsupported-kind', ref.unsupported)
+            return fetchCollection(ref, {
+              fetch: fetchSpotify,
+              apiKey: await apiKey(),
+              webPlayerBroken,
+              apiStatus
+            })
+          },
+          dedupe: async () => (current = await options.load()).dedupe,
+          existing: (meta) => {
+            const base = current.folder || join(getDefaultDownloadsDir(), 'Spotify')
+            const target = jobDir(
+              base,
+              meta.title,
+              current.folderPerCollection,
+              meta.ref.kind === 'track'
+            )
+            return findExisting({
+              tracks: meta.tracks,
+              dir: target,
+              namePattern: current.namePattern,
+              lookup: (id) => library.lookup(id)
+            })
+          },
+          start: (meta, selected) => jobs.start(meta, selected)
+        },
+        url,
+        trackIds
+      ),
+    jobList: () => jobs.list(),
     async dispose() {
       clearInterval(engineTimer)
       offYoutubeOptions()

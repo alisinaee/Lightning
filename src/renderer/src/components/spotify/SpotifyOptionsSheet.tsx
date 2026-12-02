@@ -1,264 +1,30 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react'
-import {
-  CaretDown,
-  CaretUp,
-  ArrowCounterClockwise as RotateCcw,
-  FolderOpen
-} from '@phosphor-icons/react'
+import { useEffect, useState } from 'react'
+import { CaretDown, ArrowCounterClockwise as RotateCcw, FolderOpen } from '@phosphor-icons/react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
-import { Input } from '../ui/input'
-import { Switch } from '../ui/switch'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet'
 import { SettingsStyle } from '../settings/settingsStyle'
 import { useSpotifyStore } from '../../store/useSpotifyStore'
-import { cn } from 'cn'
 import { t } from '@shared/i18n/react'
 import {
+  LOSSLESS_CAPABLE_PROVIDERS,
   SPOTIFY_MP3_BITRATES,
+  type SpotifyHiresMode,
   type SpotifyMp3Bitrate,
   type SpotifyNamePattern,
   type SpotifyOptions,
-  type SpotifyProviderId
+  type SpotifyQualityRule
 } from '@shared/spotify'
-import { LISTED_SOURCES, sourceName } from './spotifyRowModel'
+import { Choice, Row, Section, TextField, Toggle, type Change } from './spotifyOptionParts'
+import { Sources } from './SpotifySources'
 
-const SELECT =
-  'h-8 min-w-44 rounded-md border-[0.5px] border-input bg-[var(--input-bg)] px-2 text-[12.5px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
-
-type Change = (patch: Partial<SpotifyOptions>) => void
-
-function Section({ title, children }: { title: string; children: ReactNode }): React.JSX.Element {
-  const settings = useContext(SettingsStyle)
-  if (settings) {
-    return (
-      <section className="flex flex-col">
-        <div className="ios-title">{title}</div>
-        <div className="flex flex-col">{children}</div>
-      </section>
-    )
-  }
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="ps-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
-      <div className="divide-y-[0.5px] divide-border rounded-xl border-[0.5px] border-border px-3">
-        {children}
-      </div>
-    </section>
-  )
-}
-
-/** One setting: its name and hint on the start side, the control on the end side. */
-function Row({
-  title,
-  hint,
-  children
-}: {
-  title: string
-  hint?: ReactNode
-  children: ReactNode
-}): React.JSX.Element {
-  const settings = useContext(SettingsStyle)
-  if (settings) {
-    return (
-      <div className="ios-row !mt-0 !py-2.5">
-        <div className="ios-label">
-          <div className="font-medium">{title}</div>
-          {hint && <div className="ios-hint">{hint}</div>}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
-      </div>
-    )
-  }
-  return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="min-w-0">
-        <div className="text-[13px] font-medium">{title}</div>
-        {hint && <div className="text-[11.5px] text-muted-foreground">{hint}</div>}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
-  )
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  choices,
-  onChange
-}: {
-  label: string
-  value: T
-  choices: { value: T; label: string; disabled?: boolean }[]
-  onChange: (value: T) => void
-}): React.JSX.Element {
-  const settings = useContext(SettingsStyle)
-  return (
-    <select
-      aria-label={label}
-      className={settings ? 'ios-input w-44' : SELECT}
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-    >
-      {choices.map((choice) => (
-        <option key={choice.value} value={choice.value} disabled={choice.disabled}>
-          {choice.label}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-function Toggle({
-  label,
-  checked,
-  onChange
-}: {
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}): React.JSX.Element {
-  return <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
-}
-
-/** A text field that saves when you leave it or press Enter, so a half-typed value is never sent. */
-function TextField({
-  label,
-  value,
-  placeholder,
-  width = 'w-56',
-  onSave
-}: {
-  label: string
-  value: string
-  placeholder?: string
-  width?: string
-  onSave: (value: string) => void
-}): React.JSX.Element {
-  const [draft, setDraft] = useState(value)
-  const settings = useContext(SettingsStyle)
-  const commit = (): void => {
-    if (draft !== value) onSave(draft)
-  }
-  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') event.currentTarget.blur()
-  }
-  if (settings) {
-    return (
-      <input
-        aria-label={label}
-        type="text"
-        dir="ltr"
-        value={draft}
-        placeholder={placeholder}
-        spellCheck={false}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={onKeyDown}
-        className={cn('ios-input font-mono', width)}
-      />
-    )
-  }
-  return (
-    <Input
-      aria-label={label}
-      type="text"
-      dir="ltr"
-      value={draft}
-      placeholder={placeholder}
-      spellCheck={false}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={onKeyDown}
-      className={cn('h-8 font-mono text-[12.5px]', width)}
-    />
-  )
-}
-
-/** Swaps a source with its neighbour among the listed ones; the unlisted slots keep their places. */
-function moved(
-  order: SpotifyOptions['providerOrder'],
-  id: SpotifyProviderId,
-  direction: -1 | 1
-): SpotifyOptions['providerOrder'] {
-  const listed = order
-    .map((slot, at) => ({ slot, at }))
-    .filter((x) => LISTED_SOURCES.includes(x.slot.id))
-  const from = listed.findIndex((x) => x.slot.id === id)
-  const to = from + direction
-  if (from < 0 || to < 0 || to >= listed.length) return order
-  const next = [...order]
-  next[listed[from].at] = listed[to].slot
-  next[listed[to].at] = listed[from].slot
-  return next
-}
-
-/** YouTube Music and SoundCloud, tried in this order for each track. */
-function Sources({
-  options,
-  change
-}: {
-  options: SpotifyOptions
-  change: Change
-}): React.JSX.Element {
-  const listed = options.providerOrder.filter((slot) => LISTED_SOURCES.includes(slot.id))
-  const toggle = (id: SpotifyProviderId, enabled: boolean): void =>
-    change({
-      providerOrder: options.providerOrder.map((slot) =>
-        slot.id === id ? { ...slot, enabled } : slot
-      )
-    })
-  return (
-    <>
-      {listed.map((slot, index) => (
-        <Row
-          key={slot.id}
-          title={sourceName(slot.id)}
-          hint={
-            slot.id === 'youtube'
-              ? t('Finds each track and downloads its audio')
-              : t('Tried when the one above finds no match')
-          }
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('Move {source} up', { source: sourceName(slot.id) })}
-            disabled={index === 0}
-            onClick={() => change({ providerOrder: moved(options.providerOrder, slot.id, -1) })}
-          >
-            <CaretUp aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('Move {source} down', { source: sourceName(slot.id) })}
-            disabled={index === listed.length - 1}
-            onClick={() => change({ providerOrder: moved(options.providerOrder, slot.id, 1) })}
-          >
-            <CaretDown aria-hidden />
-          </Button>
-          <Toggle
-            label={sourceName(slot.id)}
-            checked={slot.enabled}
-            onChange={(enabled) => toggle(slot.id, enabled)}
-          />
-        </Row>
-      ))}
-      <p className="py-2.5 text-[11.5px] text-muted-foreground">
-        {t('More sources are coming: your own server or tool.')}
-      </p>
-    </>
-  )
-}
-
-const containerFormat = (container: SpotifyOptions['container']): 'original' | 'm4a' | 'mp3' =>
-  container === 'm4a' ? 'm4a' : container === 'mp3' ? 'mp3' : 'original'
+const containerFormat = (
+  container: SpotifyOptions['container']
+): 'original' | 'm4a' | 'mp3' | 'flac' | 'alac' =>
+  container === 'm4a' || container === 'mp3' || container === 'flac' || container === 'alac'
+    ? container
+    : 'original'
 
 /** The Client ID is stored as-is; the secret is write-only: it is sent to main and never read back. */
 function SpotifyAppKey({
@@ -374,6 +140,11 @@ export function SpotifyOptionsPanel({
   }, [options, loadOptions])
 
   const change: Change = (patch) => void saveOptions(patch)
+  // FLAC, ALAC and "lossless only" make sense once a source that can give lossless is on.
+  const losslessSource =
+    options?.providerOrder.some(
+      (slot) => slot.enabled && LOSSLESS_CAPABLE_PROVIDERS.includes(slot.id)
+    ) ?? false
   const chooseFolder = async (): Promise<void> => {
     const folder = await window.lightning.spotifyChooseFolder(options?.folder || undefined)
     if (folder) change({ folder })
@@ -381,10 +152,47 @@ export function SpotifyOptionsPanel({
 
   const body = options ? (
     <div className="flex flex-col gap-5">
-      <Section title={t('Format & quality')}>
+      <Section title={t('Quality')}>
+        <Row
+          title={t('Default quality')}
+          hint={t(
+            'Fastest takes the first source that works. You can change it for each download.'
+          )}
+        >
+          <Choice<SpotifyQualityRule>
+            label={t('Default quality')}
+            value={options.qualityRule}
+            choices={[
+              { value: 'fastest', label: t('Fastest') },
+              { value: 'best', label: t('Best available') },
+              { value: 'lossless-only', label: t('Lossless only'), disabled: !losslessSource }
+            ]}
+            onChange={(qualityRule) => change({ qualityRule })}
+          />
+        </Row>
+        <Row
+          title={t('Hi-Res files')}
+          hint={t(
+            'Make 24-bit or high sample rate files 16-bit / 44.1 kHz, for players that cannot play them'
+          )}
+        >
+          <Choice<SpotifyHiresMode>
+            label={t('Hi-Res files')}
+            value={options.hiresMode}
+            choices={[
+              { value: 'keep', label: t('Keep as they are') },
+              { value: '16-44', label: t('Make 16-bit / 44.1 kHz') }
+            ]}
+            onChange={(hiresMode) => change({ hiresMode })}
+          />
+        </Row>
         <Row
           title={t('Default format')}
-          hint={t('The add dialog starts with this and lets you change it for each download.')}
+          hint={
+            losslessSource
+              ? t('The add dialog starts with this and lets you change it for each download.')
+              : t('FLAC and ALAC need a lossless source: your server, tool or music library.')
+          }
         >
           <ToggleGroup
             aria-label={t('Default format')}
@@ -401,6 +209,12 @@ export function SpotifyOptionsPanel({
             <ToggleGroupItem value="original">{t('Original')}</ToggleGroupItem>
             <ToggleGroupItem value="m4a">M4A</ToggleGroupItem>
             <ToggleGroupItem value="mp3">MP3</ToggleGroupItem>
+            <ToggleGroupItem value="flac" disabled={!losslessSource}>
+              FLAC
+            </ToggleGroupItem>
+            <ToggleGroupItem value="alac" disabled={!losslessSource}>
+              ALAC
+            </ToggleGroupItem>
           </ToggleGroup>
         </Row>
         {options.container === 'mp3' && (

@@ -6,7 +6,9 @@ import { isProxyAddress } from '../shared/networks'
 import { ClipboardWatcher } from './clipboardWatcher'
 import { integrationToken } from './integration'
 import { LocalApi, type BrowserFeatures } from './localApi'
-import { offerLink, offerSpotify } from './openLinks'
+import { offerFocus, offerLink, offerSpotify } from './openLinks'
+import type { ActivityJob } from './activity'
+import type { BrowserStartResult } from './spotify/fromBrowser'
 import { fileLinksOf } from './download/pageScan'
 import { IpcChannels } from '../shared/ipc-channels'
 import { prefsOf } from './settings'
@@ -32,13 +34,18 @@ export function installLocalApi(
   onVideo: (body: Record<string, unknown>) => Promise<boolean>,
   onVideoBatch: (body: Record<string, unknown>) => Promise<number>,
   requests: () => { youtubeCookies: boolean },
-  onCookies: (body: Record<string, unknown>) => Promise<number>
+  onCookies: (body: Record<string, unknown>) => Promise<number>,
+  spotifyStart: (url: string, trackIds?: string[]) => Promise<BrowserStartResult>,
+  activity: () => ActivityJob[]
 ): void {
   localApi = new LocalApi({
     version: app.getVersion(),
     token: integrationToken,
     onAdd: (url, extras) => offerLink(url, getWindow(), extras),
-    onSpotify: (url) => offerSpotify(url, getWindow()),
+    onSpotify: (url, preselect) => offerSpotify(url, getWindow(), preselect),
+    onSpotifyStart: spotifyStart,
+    activity,
+    onFocus: (kind, id) => offerFocus(kind, id, getWindow()),
     onVideo,
     onVideoBatch,
     requests,

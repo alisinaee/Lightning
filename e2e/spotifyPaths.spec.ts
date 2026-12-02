@@ -250,9 +250,10 @@ test.describe('options store', () => {
       'youtube',
       'soundcloud',
       'server',
-      'tool'
+      'tool',
+      'library'
     ])
-    expect(options.tool).toEqual({ path: '/bin/x', args: ['ok'] })
+    expect(options.tool).toMatchObject({ path: '/bin/x', args: ['ok'] })
   })
 
   test('secrets are stored encrypted, hidden from load(), and readable by getSecret()', async () => {

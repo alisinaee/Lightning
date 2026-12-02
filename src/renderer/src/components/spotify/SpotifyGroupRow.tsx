@@ -4,6 +4,7 @@ import {
   CaretDown as ChevronDown,
   CaretRight as ChevronRight,
   Copy,
+  DownloadSimple as ArrowDown,
   FolderOpen,
   ListBullets,
   Pause,
@@ -95,12 +96,16 @@ export const SpotifyGroupRow = memo(function SpotifyGroupRow({
   const running = job.status === 'running' || job.status === 'queued'
   const finished = job.status === 'completed'
   // Failed tracks and tracks with no match can both be tried again (matching improves over time).
-  const failed = job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
+  const failed =
+    job.counts.failed + job.counts['no-match'] + job.counts['no-lossless'] > 0 ||
+    job.status === 'error'
   const Chevron = expanded ? ChevronDown : ChevronRight
   const title = job.title
   const detail = [
     `${formatCount(job.counts.done + job.counts.skipped)} / ${formatCount(job.total)}`,
     job.counts['no-match'] > 0 && t('{count} no match', { count: job.counts['no-match'] }),
+    job.counts['no-lossless'] > 0 &&
+      t('{count} no lossless source', { count: job.counts['no-lossless'] }),
     job.counts.skipped > 0 && t('{count} skipped', { count: job.counts.skipped }),
     job.partial && t('Partial list')
   ]
@@ -138,6 +143,16 @@ export const SpotifyGroupRow = memo(function SpotifyGroupRow({
       : []),
     ...(failed
       ? [{ id: 'retry', label: t('Try again'), icon: RotateCw, run: () => void retry(job.id) }]
+      : []),
+    ...(job.counts['no-lossless'] > 0
+      ? [
+          {
+            id: 'lossy',
+            label: t('Download these lossy'),
+            icon: ArrowDown,
+            run: () => void retry(job.id, undefined, 'fastest')
+          }
+        ]
       : []),
     {
       id: 'export',

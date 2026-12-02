@@ -24,6 +24,9 @@ export type ProviderResult =
   | { ok: false; kind: 'transient'; message: string }
   | { ok: false; kind: 'hold'; hold: SpotifyHold; message: string }
   | { ok: false; kind: 'fatal'; message: string }
+  /** This source ran but could not give this track a file (it is not retried, and does not stop the
+   * source for other tracks). The track ends 'failed' unless a later source works. */
+  | { ok: false; kind: 'failed'; message: string }
 
 export interface AudioProvider {
   id: SpotifyProviderId

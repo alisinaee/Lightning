@@ -216,5 +216,73 @@ export default {
     'افزونهٔ Lightning پاسخی نداد. آیا در این مرورگر نصب و روشن است؟',
   'Recommended: Lightning opens your browser and its extension sends the sign-in.':
     'پیشنهادی: Lightning مرورگر شما را باز می‌کند و افزونه‌اش ورود را می‌فرستد.',
-  'Other ways': 'راه‌های دیگر'
+  'Other ways': 'راه‌های دیگر',
+  'This is not a tool preset.': 'این یک پیش‌تنظیم ابزار نیست.',
+  'This file could not be read as a tool preset.':
+    'این فایل را نمی‌شود به‌عنوان پیش‌تنظیم ابزار خواند.',
+  'Lossless sources only. A lossy source is kept as it is.':
+    'فقط منابع بدون افت کیفیت. منبع دارای افت کیفیت همان‌طور که هست نگه داشته می‌شود.',
+  Fastest: 'سریع‌ترین',
+  'Lossless only': 'فقط بدون افت کیفیت',
+  'lossy source': 'منبع با افت کیفیت',
+  'Hi-Res': 'Hi-Res',
+  '{format}, lossy source in a lossless file': '{format}، منبع با افت کیفیت در فایل بدون افت',
+  '{format}, hi-res lossless': '{format}، بدون افت کیفیت با وضوح بالا',
+  '{count} no lossless source': '{count} بدون منبع بدون افت',
+  'Download these lossy': 'دانلود این‌ها با افت کیفیت',
+  'Download this lossy': 'دانلود این یکی با افت کیفیت',
+  'Fastest takes the first source that works. You can change it for each download.':
+    '«سریع‌ترین» اولین منبعی را که کار کند می‌گیرد. برای هر دانلود می‌توانید آن را تغییر دهید.',
+  'Hi-Res files': 'فایل‌های Hi-Res',
+  'Make 24-bit or high sample rate files 16-bit / 44.1 kHz, for players that cannot play them':
+    'فایل‌های ۲۴ بیتی یا با نرخ نمونه‌برداری بالا را ۱۶ بیت / ۴۴٫۱ کیلوهرتز کن، برای پخش‌کننده‌هایی که نمی‌توانند آن‌ها را پخش کنند',
+  'Keep as they are': 'همان‌طور که هست بماند',
+  'Make 16-bit / 44.1 kHz': 'تبدیل به ۱۶ بیت / ۴۴٫۱ کیلوهرتز',
+  'FLAC and ALAC need a lossless source: your server, tool or music library.':
+    'FLAC و ALAC به منبع بدون افت کیفیت نیاز دارند: سرور، ابزار یا کتابخانهٔ موسیقی شما.',
+  'A server you run or have a key for. Can give FLAC.':
+    'سروری که خودتان اجرا می‌کنید یا کلیدش را دارید. می‌تواند FLAC بدهد.',
+  'A program you choose. Can give FLAC.': 'برنامه‌ای که خودتان انتخاب می‌کنید. می‌تواند FLAC بدهد.',
+  'Music you already own: copied, not downloaded.':
+    'موسیقی‌ای که از قبل دارید: کپی می‌شود، دانلود نمی‌شود.',
+  'Use https, or http to an address on your own network.':
+    'از https استفاده کنید، یا http به نشانی‌ای در شبکهٔ خودتان.',
+  'Check the server key': 'کلید سرور را بررسی کنید',
+  'The server answered, but not in the form Lightning expects.':
+    'سرور پاسخ داد، اما نه به شکلی که Lightning انتظار دارد.',
+  'Could not reach the server.': 'به سرور وصل نشد.',
+  'Server address': 'نشانی سرور',
+  'https, or http on your own network': 'https، یا http در شبکهٔ خودتان',
+  'Server key': 'کلید سرور',
+  'Save key': 'ذخیرهٔ کلید',
+  'Connected to {name}': 'به {name} وصل شد',
+  Offers: 'ارائه می‌دهد',
+  'Enter a JSON list of text items, like ["{spotifyUrl}", "{outDir}"].':
+    'فهرستی JSON از متن‌ها وارد کنید، مثل ["{spotifyUrl}", "{outDir}"].',
+  Program: 'برنامه',
+  'Not chosen': 'انتخاب نشده',
+  Arguments: 'آرگومان‌ها',
+  'A JSON list. {spotifyUrl}, {isrc}, {outDir} and {quality} work only as a whole item.':
+    'یک فهرست JSON. {spotifyUrl}، {isrc}، {outDir} و {quality} فقط به‌صورت یک عنصر کامل کار می‌کنند.',
+  Preset: 'پیش‌تنظیم',
+  'Imported: {name}': 'واردشده: {name}',
+  'A JSON file with a name, args and expects': 'فایل JSON با نام، آرگومان‌ها و خروجی مورد انتظار',
+  'Import preset': 'وارد کردن پیش‌تنظیم',
+  Expects: 'انتظار می‌رود',
+  'Add the folders your music is in, for example a FLAC collection.':
+    'پوشه‌هایی را که موسیقی شما در آن‌هاست اضافه کنید، مثلاً مجموعهٔ FLAC.',
+  'Remove {folder}': 'حذف {folder}',
+  'Add folder': 'افزودن پوشه',
+  'Scan now': 'همین حالا اسکن کن',
+  'Lightning provides no lossless source. Your server, tool and music library are yours.':
+    'Lightning هیچ منبع بدون افت کیفیتی ارائه نمی‌دهد. سرور، ابزار و کتابخانهٔ موسیقی مال خود شماست.',
+  'No lossless source': 'منبع بدون افت کیفیت وجود ندارد',
+  'My music library': 'کتابخانهٔ موسیقی من',
+  'Kept as it is: not truly lossless': 'همان‌طور که هست نگه داشته شد: واقعاً بدون افت نیست',
+  'Kept as it is: the source is not lossless':
+    'همان‌طور که هست نگه داشته شد: منبع بدون افت کیفیت نیست',
+  'The tool could not be started': 'ابزار اجرا نشد',
+  'The tool did not write an audio file': 'ابزار فایل صوتی ننوشت',
+  'The tool took longer than 10 minutes': 'ابزار بیش از ۱۰ دقیقه طول کشید',
+  '{count} files indexed': { other: '{count} فایل فهرست شد' }
 } satisfies Dict

@@ -228,5 +228,78 @@ export default {
     'Расширение Lightning не отвечает. Оно установлено и включено в этом браузере?',
   'Recommended: Lightning opens your browser and its extension sends the sign-in.':
     'Рекомендуется: Lightning открывает браузер, а его расширение присылает вход.',
-  'Other ways': 'Другие способы'
+  'Other ways': 'Другие способы',
+  'This is not a tool preset.': 'Это не пресет инструмента.',
+  'This file could not be read as a tool preset.':
+    'Не удалось прочитать этот файл как пресет инструмента.',
+  'Lossless sources only. A lossy source is kept as it is.':
+    'Только источники без потерь. Источник с потерями сохраняется как есть.',
+  Fastest: 'Самый быстрый',
+  'Lossless only': 'Только без потерь',
+  'lossy source': 'источник с потерями',
+  'Hi-Res': 'Hi-Res',
+  '{format}, lossy source in a lossless file': '{format}, источник с потерями в файле без потерь',
+  '{format}, hi-res lossless': '{format}, без потерь, высокое разрешение',
+  '{count} no lossless source': '{count} без источника без потерь',
+  'Download these lossy': 'Скачать их с потерями',
+  'Download this lossy': 'Скачать с потерями',
+  'Fastest takes the first source that works. You can change it for each download.':
+    '«Самый быстрый» берёт первый работающий источник. Для каждой загрузки это можно изменить.',
+  'Hi-Res files': 'Файлы Hi-Res',
+  'Make 24-bit or high sample rate files 16-bit / 44.1 kHz, for players that cannot play them':
+    'Преобразовывать файлы 24 бит или с высокой частотой дискретизации в 16 бит / 44,1 кГц для плееров, которые их не воспроизводят',
+  'Keep as they are': 'Оставить как есть',
+  'Make 16-bit / 44.1 kHz': 'Сделать 16 бит / 44,1 кГц',
+  'FLAC and ALAC need a lossless source: your server, tool or music library.':
+    'FLAC и ALAC требуют источника без потерь: вашего сервера, инструмента или музыкальной библиотеки.',
+  'A server you run or have a key for. Can give FLAC.':
+    'Сервер, который вы запускаете или к которому у вас есть ключ. Может отдавать FLAC.',
+  'A program you choose. Can give FLAC.': 'Программа, которую вы выбираете. Может давать FLAC.',
+  'Music you already own: copied, not downloaded.':
+    'Музыка, которая у вас уже есть: копируется, а не скачивается.',
+  'Use https, or http to an address on your own network.':
+    'Используйте https или http для адреса в вашей собственной сети.',
+  'Check the server key': 'Проверьте ключ сервера',
+  'The server answered, but not in the form Lightning expects.':
+    'Сервер ответил, но не в том виде, которого ждёт Lightning.',
+  'Could not reach the server.': 'Не удалось подключиться к серверу.',
+  'Server address': 'Адрес сервера',
+  'https, or http on your own network': 'https или http в вашей сети',
+  'Server key': 'Ключ сервера',
+  'Save key': 'Сохранить ключ',
+  'Connected to {name}': 'Подключено к {name}',
+  Offers: 'Предлагает',
+  'Enter a JSON list of text items, like ["{spotifyUrl}", "{outDir}"].':
+    'Введите список JSON из строк, например ["{spotifyUrl}", "{outDir}"].',
+  Program: 'Программа',
+  'Not chosen': 'Не выбрана',
+  Arguments: 'Аргументы',
+  'A JSON list. {spotifyUrl}, {isrc}, {outDir} and {quality} work only as a whole item.':
+    'Список JSON. {spotifyUrl}, {isrc}, {outDir} и {quality} работают только как целый элемент.',
+  Preset: 'Пресет',
+  'Imported: {name}': 'Импортировано: {name}',
+  'A JSON file with a name, args and expects':
+    'Файл JSON с именем, аргументами и ожидаемым результатом',
+  'Import preset': 'Импортировать пресет',
+  Expects: 'Ожидается',
+  'Add the folders your music is in, for example a FLAC collection.':
+    'Добавьте папки с вашей музыкой, например коллекцию FLAC.',
+  'Remove {folder}': 'Удалить {folder}',
+  'Add folder': 'Добавить папку',
+  'Scan now': 'Сканировать сейчас',
+  'Lightning provides no lossless source. Your server, tool and music library are yours.':
+    'Lightning не предоставляет источников без потерь. Ваш сервер, инструмент и музыкальная библиотека принадлежат вам.',
+  'No lossless source': 'Нет источника без потерь',
+  'My music library': 'Моя музыкальная библиотека',
+  'Kept as it is: not truly lossless': 'Оставлено как есть: на самом деле не без потерь',
+  'Kept as it is: the source is not lossless': 'Оставлено как есть: источник не без потерь',
+  'The tool could not be started': 'Не удалось запустить инструмент',
+  'The tool did not write an audio file': 'Инструмент не создал аудиофайл',
+  'The tool took longer than 10 minutes': 'Инструмент работал дольше 10 минут',
+  '{count} files indexed': {
+    one: 'Проиндексирован {count} файл',
+    few: 'Проиндексировано {count} файла',
+    many: 'Проиндексировано {count} файлов',
+    other: 'Проиндексировано {count} файла'
+  }
 } satisfies Dict

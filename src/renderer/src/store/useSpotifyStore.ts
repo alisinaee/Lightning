@@ -7,6 +7,7 @@ import {
   type SpotifyHold,
   type SpotifyJobSummary,
   type SpotifyOptions,
+  type SpotifyQualityRule,
   type SpotifySignIn,
   type SpotifySignInEvent,
   type SpotifyStatus,
@@ -41,7 +42,7 @@ interface SpotifyStore {
   search: string
   selected: Set<string>
   options: SpotifyOptions | null
-  addDialog: { open: boolean; url?: string }
+  addDialog: { open: boolean; url?: string; preselect?: string[] }
   optionsOpen: boolean
 
   refreshStatus: () => Promise<void>
@@ -58,14 +59,16 @@ interface SpotifyStore {
   setSelected: (next: Set<string>) => void
   loadOptions: () => Promise<void>
   saveOptions: (patch: Partial<SpotifyOptions>) => Promise<void>
-  openAdd: (url?: string) => void
+  /** `preselect`: Spotify track ids the dialog ticks (and only those) once it has read the link. */
+  openAdd: (url?: string, preselect?: string[]) => void
   closeAdd: () => void
   setOptionsOpen: (open: boolean) => void
 
   pause: (jobIds: string[]) => Promise<void>
   resume: (jobIds: string[]) => Promise<void>
   cancel: (jobIds: string[]) => Promise<void>
-  retry: (jobId: string, indexes?: number[]) => Promise<void>
+  /** `rule` 'fastest' without indexes: "download these lossy" for the tracks with no lossless. */
+  retry: (jobId: string, indexes?: number[], rule?: SpotifyQualityRule) => Promise<void>
   remove: (jobIds: string[], trashFiles: boolean) => Promise<void>
   releaseHold: () => Promise<void>
 }
@@ -169,14 +172,15 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
   loadOptions: async () => set({ options: await window.lightning.spotifyGetOptions() }),
   saveOptions: async (patch) => set({ options: await window.lightning.spotifySetOptions(patch) }),
 
-  openAdd: (url) => set({ addDialog: { open: true, url } }),
+  openAdd: (url, preselect) =>
+    set({ addDialog: { open: true, url, ...(preselect?.length ? { preselect } : {}) } }),
   closeAdd: () => set({ addDialog: { open: false } }),
   setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
 
   pause: (jobIds) => window.lightning.spotifyPause(jobIds),
   resume: (jobIds) => window.lightning.spotifyResume(jobIds),
   cancel: (jobIds) => window.lightning.spotifyCancel(jobIds),
-  retry: (jobId, indexes) => window.lightning.spotifyRetry(jobId, indexes),
+  retry: (jobId, indexes, rule) => window.lightning.spotifyRetry(jobId, indexes, rule),
   remove: async (jobIds, trashFiles) => {
     await window.lightning.spotifyRemove(jobIds, { trashFiles })
     for (const id of jobIds) get().dropJob(id)

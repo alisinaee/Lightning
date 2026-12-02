@@ -61,10 +61,18 @@ export type SpotifyProbeResult =
   | { probeId: string; ok: true; head: SpotifyCollectionHead; inLibrary: number[] }
   | { probeId: string; ok: false; code: SpotifyMetaErrorCode; message?: string }
 
-export type SpotifyProviderId = 'youtube' | 'soundcloud' | 'server' | 'tool'
+export type SpotifyProviderId = 'youtube' | 'soundcloud' | 'server' | 'tool' | 'library'
 
 export type SpotifyTrackStatus =
-  'queued' | 'searching' | 'downloading' | 'tagging' | 'done' | 'skipped' | 'no-match' | 'failed'
+  | 'queued'
+  | 'searching'
+  | 'downloading'
+  | 'tagging'
+  | 'done'
+  | 'skipped'
+  | 'no-match'
+  | 'no-lossless'
+  | 'failed'
 
 export const SPOTIFY_TRACK_STATUSES: readonly SpotifyTrackStatus[] = [
   'queued',
@@ -74,6 +82,7 @@ export const SPOTIFY_TRACK_STATUSES: readonly SpotifyTrackStatus[] = [
   'done',
   'skipped',
   'no-match',
+  'no-lossless',
   'failed'
 ]
 
@@ -83,9 +92,21 @@ export interface SpotifyTrackState {
   i: number
   s: SpotifyTrackStatus
   p?: SpotifyProviderId
-  /** Quality badge, e.g. 'OPUS 141k', 'FLAC 24/96'. */
+  /** Quality badge, e.g. 'OPUS 141k', 'FLAC 24/96'; just 'FLAC' for a lossy source in a lossless
+   * container. */
   q?: string
+  /** True only for a genuinely lossless file (never for `fake`). */
   lossless?: boolean
+  /** Bit depth and sample rate (Hz) of a lossless file, as ffmpeg reads them. */
+  bits?: number
+  rate?: number
+  /** A lossless container whose audio has no energy above 16 kHz: a lossy source. */
+  fake?: boolean
+  /** Why the file is not what was asked for, e.g. a lossy source kept as it is (English source
+   * string, translated in the renderer). */
+  note?: string
+  /** A rule for this track alone: 'fastest' is "download these lossy". */
+  rule?: SpotifyQualityRule
   /** Final path, relative to the job's dir. */
   file?: string
   bytes?: number
@@ -145,9 +166,11 @@ export interface SpotifyStartRequest {
   selected: number[] | 'all'
   dir?: string
   /** This job's format. Omitted: the options' container. */
-  container?: 'auto' | 'm4a' | 'mp3'
+  container?: SpotifyJobContainer
   /** Only for 'mp3'. Omitted: the options' bitrate. */
   mp3Bitrate?: SpotifyMp3Bitrate
+  /** Omitted: the options' quality rule. */
+  qualityRule?: SpotifyQualityRule
 }
 
 /** Answer of the duplicate check: indexes into the probed collection's tracks. */
@@ -190,8 +213,33 @@ export interface SpotifyTestResult {
 export type SpotifyMp3Bitrate = 320 | 256 | 192 | 128
 export const SPOTIFY_MP3_BITRATES: readonly SpotifyMp3Bitrate[] = [320, 256, 192, 128]
 
-/** There is no lossless source in v1, so there is no FLAC. */
-export type SpotifyContainer = 'auto' | 'opus' | 'm4a' | 'mp3'
+/** 'flac' and 'alac' only apply to a lossless source; a lossy one is kept as it is (D9: lossy is
+ * never made into "lossless"). */
+export type SpotifyContainer = 'auto' | 'opus' | 'm4a' | 'mp3' | 'flac' | 'alac'
+/** What one job can ask for. */
+export type SpotifyJobContainer = 'auto' | 'm4a' | 'mp3' | 'flac' | 'alac'
+/** Per job: 'fastest' takes the first source that works, 'best' tries every enabled source and
+ * keeps the highest quality, 'lossless-only' accepts only lossless files. */
+export type SpotifyQualityRule = 'best' | 'lossless-only' | 'fastest'
+export const SPOTIFY_QUALITY_RULES: readonly SpotifyQualityRule[] = [
+  'fastest',
+  'best',
+  'lossless-only'
+]
+/** 'keep' leaves a hi-res file as it is; '16-44' makes it 16-bit / 44.1 kHz. */
+export type SpotifyHiresMode = 'keep' | '16-44'
+
+/** Sources that can give a lossless file. YouTube and SoundCloud never can. */
+export const LOSSLESS_CAPABLE_PROVIDERS: readonly SpotifyProviderId[] = [
+  'server',
+  'tool',
+  'library'
+]
+
+/** More than CD quality: deeper than 16 bits, or above 48 kHz. */
+export function isHiRes(bits: number | undefined, rate: number | undefined): boolean {
+  return (bits ?? 16) > 16 || (rate ?? 44100) > 48000
+}
 export type SpotifyNamePattern = '{artist} - {title}' | '{n} - {artist} - {title}' | '{title}'
 
 export interface SpotifyProviderSlot {
@@ -218,7 +266,37 @@ export interface SpotifyOptions {
   notifyOnFinish: boolean
   spotifyApp: { clientId: string; hasSecret: boolean }
   server: { baseUrl: string; hasSecret: boolean }
-  tool: { path: string; args: string[] }
+  /** `expects`: file extensions the tool is meant to write (empty: any audio file). */
+  tool: { path: string; args: string[]; expects: string[]; presetName: string }
+  /** Folders of music the person owns, searched before anything is downloaded. */
+  libraryFolders: string[]
+  qualityRule: SpotifyQualityRule
+  hiresMode: SpotifyHiresMode
+}
+
+/** A tool preset the person brings: a JSON file with these fields. Lightning ships none. */
+export interface SpotifyToolPreset {
+  name: string
+  args: string[]
+  expects: string[]
+}
+
+/** What the Test button on "Your server" learns from its /v1/health. */
+export interface SpotifyServerTestResult {
+  ok: boolean
+  problem?: 'url' | 'key' | 'network' | 'reply'
+  name?: string
+  qualities?: string[]
+  ms: number
+}
+
+export type SpotifyPresetImport =
+  { ok: true; preset: SpotifyToolPreset } | { ok: false; error: string }
+
+/** How many music files the library index holds, and whether a scan is running. */
+export interface SpotifyLibraryStatus {
+  indexed: number
+  scanning: boolean
 }
 
 export const DEFAULT_SPOTIFY_OPTIONS: SpotifyOptions = {
@@ -227,7 +305,8 @@ export const DEFAULT_SPOTIFY_OPTIONS: SpotifyOptions = {
     { id: 'youtube', enabled: true },
     { id: 'soundcloud', enabled: true },
     { id: 'server', enabled: false },
-    { id: 'tool', enabled: false }
+    { id: 'tool', enabled: false },
+    { id: 'library', enabled: false }
   ],
   container: 'auto',
   mp3Bitrate: 320,
@@ -242,7 +321,10 @@ export const DEFAULT_SPOTIFY_OPTIONS: SpotifyOptions = {
   notifyOnFinish: true,
   spotifyApp: { clientId: '', hasSecret: false },
   server: { baseUrl: '', hasSecret: false },
-  tool: { path: '', args: ['{spotifyUrl}', '{outDir}'] }
+  tool: { path: '', args: ['{spotifyUrl}', '{outDir}'], expects: [], presetName: '' },
+  libraryFolders: [],
+  qualityRule: 'fastest',
+  hiresMode: 'keep'
 }
 
 export interface SpotifyStatus {
@@ -365,6 +447,7 @@ export function emptyCounts(): SpotifyCounts {
     done: 0,
     skipped: 0,
     'no-match': 0,
+    'no-lossless': 0,
     failed: 0
   }
 }
@@ -382,7 +465,7 @@ export function isFailedSpotifyJob(job: SpotifyJobSummary): boolean {
 }
 
 export function needsAttention(job: SpotifyJobSummary): boolean {
-  return job.counts['no-match'] + job.counts.skipped > 0
+  return job.counts['no-match'] + job.counts['no-lossless'] + job.counts.skipped > 0
 }
 
 /** Hosts cover art may come from (also in the renderer's CSP img-src). */

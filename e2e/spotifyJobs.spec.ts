@@ -46,7 +46,8 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  await rm(root, { recursive: true, force: true })
+  // The manager's state writes are throttled, so a late one may land while this runs.
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 const id22 = (prefix: string, n: number): string =>

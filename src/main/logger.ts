@@ -55,7 +55,7 @@ function write(level: string, scope: string, message: string, data?: unknown): v
     redactUrlsIn(
       `${new Date().toISOString()} ${level.padEnd(5)} [${scope}] ${message}${extra}`
     ).replace(/\n(?=.)/g, '\n    ') + '\n'
-  if (!app.isPackaged) process.stdout.write(line)
+  if (!app?.isPackaged) process.stdout.write(line)
   const path = open()
   if (!path) return
   try {

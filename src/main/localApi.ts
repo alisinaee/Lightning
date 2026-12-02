@@ -4,7 +4,9 @@ import type { RequestExtras } from '../shared/types'
 import { sanitizeExtras } from '../shared/requestHeaders'
 import { redactUrl } from '../shared/urlTools'
 import { isVideoUrl } from '../shared/youtube'
-import { isSpotifyUrl } from '../shared/spotify'
+import { isSpotifyUrl, type SpotifyMetaErrorCode } from '../shared/spotify'
+import { ACTIVITY_KINDS, type ActivityJob, type ActivityKind } from './activity'
+import { parseTrackIds, type BrowserStartResult } from './spotify/fromBrowser'
 import { log } from './logger'
 
 let bundledExtensionVersion: Promise<string | null> | null = null
@@ -56,8 +58,16 @@ export interface LocalApiDeps {
   onVideo: (body: Record<string, unknown>) => Promise<boolean>
   /** Video pages the extension's select mode picked: each starts a YouTube download. */
   onVideoBatch: (body: Record<string, unknown>) => Promise<number>
-  /** A Spotify link the extension sent: it opens the Spotify section's Add dialog. */
-  onSpotify: (url: string) => void
+  /** A Spotify link the extension sent: it opens the Spotify section's Add dialog, with the tracks
+   * of `preselect` (Spotify ids) ticked when given. */
+  onSpotify: (url: string, preselect?: string[]) => void
+  /** "Download now": reads the link, skips what is downloaded, starts a job with the saved options.
+   * Rejects with an error that may carry a SpotifyMetaErrorCode as `code`. */
+  onSpotifyStart: (url: string, trackIds?: string[]) => Promise<BrowserStartResult>
+  /** The latest jobs of every section, for the extension's Recent list (at most 5). */
+  activity: () => ActivityJob[]
+  /** Brings the window forward on a section, and on one job in it when that is cheap. */
+  onFocus: (kind: ActivityKind, id: string) => void
   /** The text on the system clipboard (the links the person copied). */
   readClipboard: () => Promise<string>
   /** What Lightning wants from the extension now: it asks every half minute. */
@@ -301,6 +311,55 @@ export class LocalApi {
       }
       log.info('action', 'link from the browser', { url: redactUrl(url) })
       this.deps.onAdd(url, sanitizeExtras(body))
+      return this.send(res, 200, { ok: true }, origin)
+    }
+    // A Spotify track, album or playlist (the extension's page button and right-click menu). Without
+    // `start` the Spotify Add dialog opens with the link (and `trackIds` ticked); with it the job
+    // starts at once with the saved options.
+    if (req.method === 'POST' && path === '/v1/spotify') {
+      if (!this.deps.features().menuDownload) return this.send(res, 403, { error: 'off' }, origin)
+      if (!this.allowCall()) return this.send(res, 429, {}, origin)
+      const body = await this.readJsonBody(req)
+      const url = typeof body?.url === 'string' ? body.url.trim() : ''
+      if (!body || url.length === 0 || url.length > 8192 || !isSpotifyUrl(url)) {
+        return this.send(res, 400, { error: 'url' }, origin)
+      }
+      const trackIds = parseTrackIds(body.trackIds)
+      if (trackIds === null) return this.send(res, 400, { error: 'trackIds' }, origin)
+      if (body.start === true) {
+        try {
+          const started = await this.deps.onSpotifyStart(url, trackIds)
+          log.info('action', 'spotify download from the browser', { ...started })
+          return this.send(res, 200, { ok: true, route: 'spotify', started }, origin)
+        } catch (error) {
+          const code = (error as { code?: SpotifyMetaErrorCode } | null)?.code ?? 'network'
+          log.warn('action', 'spotify download from the browser failed', { code })
+          const status = code === 'not-found' || code === 'unsupported-kind' ? 400 : 502
+          return this.send(res, status, { error: code }, origin)
+        }
+      }
+      log.info('action', 'spotify link from the browser', { url: redactUrl(url) })
+      this.deps.onSpotify(url, trackIds)
+      return this.send(res, 200, { ok: true, route: 'spotify' }, origin)
+    }
+    // The latest jobs of every section: the extension's Recent list.
+    if (req.method === 'GET' && path === '/v1/activity')
+      return this.send(res, 200, { jobs: this.deps.activity() }, origin)
+    // A row of that list was clicked: the window comes forward on that job's section.
+    if (req.method === 'POST' && path === '/v1/focus') {
+      const body = await this.readJsonBody(req)
+      const kind = body?.kind
+      const id = body?.id
+      if (
+        typeof kind !== 'string' ||
+        !ACTIVITY_KINDS.includes(kind as ActivityKind) ||
+        typeof id !== 'string' ||
+        id.length === 0 ||
+        id.length > 200
+      ) {
+        return this.send(res, 400, { error: 'focus' }, origin)
+      }
+      this.deps.onFocus(kind as ActivityKind, id)
       return this.send(res, 200, { ok: true }, origin)
     }
     // A video on any page (the extension's "Find video" and the right-click menu): the video dialog.

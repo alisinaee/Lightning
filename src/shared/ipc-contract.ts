@@ -12,7 +12,11 @@ import type {
 import type {
   SpotifyExistingResult,
   SpotifyJobSummary,
+  SpotifyLibraryStatus,
   SpotifyOptions,
+  SpotifyPresetImport,
+  SpotifyQualityRule,
+  SpotifyServerTestResult,
   SpotifyStartRequest,
   SpotifyStatus,
   SpotifyTestResult,
@@ -288,8 +292,12 @@ export interface IpcContract {
   spotifyPause: { args: [jobIds: string[]]; result: void }
   spotifyResume: { args: [jobIds: string[]]; result: void }
   spotifyCancel: { args: [jobIds: string[]]; result: void }
-  /** Retries the given tracks, or every failed and no-match track. */
-  spotifyRetry: { args: [jobId: string, indexes?: number[]]; result: void }
+  /** Retries the given tracks, or every failed, no-match and no-lossless track. With `rule`
+   * 'fastest' the retried tracks take a lossy file ("download these lossy"). */
+  spotifyRetry: {
+    args: [jobId: string, indexes?: number[], rule?: SpotifyQualityRule]
+    result: void
+  }
   spotifyRemove: { args: [jobIds: string[], options: { trashFiles: boolean }]; result: void }
   spotifyReveal: { args: [jobId: string, index?: number]; result: boolean }
   spotifyOpen: { args: [jobId: string, index: number]; result: boolean }
@@ -304,4 +312,11 @@ export interface IpcContract {
   }
   spotifyChooseFolder: { args: [defaultPath?: string]; result: string | null }
   spotifyPickTool: { args: []; result: string | null }
+  /** Reads /v1/health of the saved server URL (with the saved key). */
+  spotifyTestServer: { args: []; result: SpotifyServerTestResult }
+  /** A file chooser for a tool preset (JSON); null when cancelled. */
+  spotifyImportPreset: { args: []; result: SpotifyPresetImport | null }
+  spotifyLibraryStatus: { args: []; result: SpotifyLibraryStatus }
+  /** Indexes the library folders now; resolves when the scan is done. */
+  spotifyLibraryScan: { args: []; result: SpotifyLibraryStatus }
 }

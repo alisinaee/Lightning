@@ -108,7 +108,8 @@ test('tagging writes readable tags and keeps the cover for each container', asyn
     expect(info, c.out).toMatch(/comment\s*:\s*https:\/\/open\.spotify\.com\/track\//)
     if (c.attached) expect(info, c.out).toMatch(/Video: mjpeg.*attached pic/)
 
-    const verified = await verifyAudio(finalPath, ffmpeg, 3000, 1000)
+    // A pure sine has nothing above 16 kHz, so the spectral check would call its FLAC a lossy source.
+    const verified = await verifyAudio(finalPath, ffmpeg, 3000, 1000, { spectral: false })
     expect(verified.ok, c.out).toBe(true)
     if (verified.ok) {
       expect(verified.info.badge, c.out).toMatch(c.badge)

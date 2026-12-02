@@ -127,3 +127,22 @@ check (expected against actual), and a **Copy report** button. The same is writt
 | 14  | Speed limit and slow mode         | Measured speed within 25% of the limit; rises when removed; Slow mode likewise                                     |
 | 15  | Cancel and cleanup                | Cancel, remove and remove-group leave no partial files, no listed items, no open connections                       |
 | 16  | Restart recovery (needs you)      | Group paused, you quit and reopen Lightning, press Verify: group, paused downloads and plan are back, then it finishes |
+
+## Spotify: your own server, tool and library (Node only)
+
+`e2e/spotifyServerProvider.spec.ts`, `spotifyToolProvider.spec.ts`, `spotifyLocalLibrary.spec.ts` and
+`spotifyQuality.spec.ts` need no Electron. They make their audio with ffmpeg-static
+(`e2e/spotifyAudioFixtures.ts`): white-noise FLAC at 16/44.1 and 24/96, a FLAC low-passed at 12 kHz
+(the "fake lossless" case), a 30 s preview, and an Opus file.
+
+The server contract the fixture server (node `http`) implements, which a real server must follow:
+
+- `GET {base}/v1/track?isrc=<ISRC>&spotifyId=<id>&quality=hires|lossless` with
+  `Authorization: Bearer <key>` returns `200` with an audio body, or `404`. Lightning asks for
+  `hires` first, then `lossless`.
+- `GET {base}/v1/health` returns `{ "name": string, "qualities": string[] }` (the Test button).
+- `https`, or `http` only to loopback and private addresses. Redirects must stay on the same origin.
+  `text/*` and JSON bodies are refused, and the body is capped at 400 MB.
+
+Lightning ships no URL (decision D1). The quality shown on a track always comes from ffmpeg's
+stream information and a spectral check, never from what a server says.

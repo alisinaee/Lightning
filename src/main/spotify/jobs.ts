@@ -25,11 +25,13 @@ import {
   type SpotifyCollectionMeta,
   type SpotifyCounts,
   type SpotifyHold,
+  type SpotifyJobContainer,
   type SpotifyJobStatus,
   type SpotifyJobSummary,
   type SpotifyMp3Bitrate,
   type SpotifyOptions,
   type SpotifyProviderId,
+  type SpotifyQualityRule,
   type SpotifyTrackMeta,
   type SpotifyTrackPatch,
   type SpotifyTrackState,
@@ -41,8 +43,9 @@ import type { SpotifyLibrary } from './library'
 import type { SpotifyOptionsStore } from './options'
 import { assertInside, collectionFolderName, fitWindowsPath, jobDir, trackFileName } from './paths'
 import type { AudioProvider, ProviderContext } from './providers/types'
+import { isLosslessCapable, isTopQuality, planOutput, qualityRank } from './quality'
 import { tagFile } from './tagger'
-import { verifyAudio } from './verify'
+import { verifyAudio, type AudioInfo } from './verify'
 
 export interface SpotifyJobManagerDeps {
   /** userData/spotify */
@@ -81,13 +84,37 @@ const OFFLINE_RELEASE_MS = [30_000, 60_000, 120_000]
 const OFFLINE_TRIP = 3
 const TMP_MARK = '.lightning-tmp'
 const IN_FLIGHT: ReadonlySet<SpotifyTrackStatus> = new Set(['searching', 'downloading', 'tagging'])
-const TERMINAL: ReadonlySet<SpotifyTrackStatus> = new Set(['done', 'skipped', 'no-match', 'failed'])
+const TERMINAL: ReadonlySet<SpotifyTrackStatus> = new Set([
+  'done',
+  'skipped',
+  'no-match',
+  'no-lossless',
+  'failed'
+])
 const UNAVAILABLE_TEXT = {
   local: 'Local file',
   episode: 'Podcast episode',
   removed: 'No longer on Spotify',
   region: 'Not available in your region'
 } as const
+
+/** What a retried track forgets about its last attempt (its own `rule` is set after). */
+const RESET_KEYS = [
+  'err',
+  'tries',
+  'match',
+  'file',
+  'bytes',
+  'q',
+  'lossless',
+  'bits',
+  'rate',
+  'fake',
+  'note',
+  'rule',
+  'p'
+] as const
+const DUP_KEYS = ['err', 'file', 'q', 'lossless', 'bits', 'rate', 'fake', 'note', 'p'] as const
 
 type AbortReason = 'hold' | 'pause' | 'cancel' | 'remove' | 'suspend'
 type Outcome = 'requeue' | 'done' | 'net-fail' | 'other'
@@ -99,11 +126,28 @@ interface StoredMeta {
   /** This job's format; a job saved before it existed has none and follows the options. */
   container?: SpotifyJobFormat['container']
   mp3Bitrate?: SpotifyMp3Bitrate
+  qualityRule?: SpotifyQualityRule
 }
 
 export interface SpotifyJobFormat {
-  container?: 'auto' | 'm4a' | 'mp3'
+  container?: SpotifyJobContainer
   mp3Bitrate?: SpotifyMp3Bitrate
+  /** Omitted (a job from before the rule existed): the options' rule. */
+  qualityRule?: SpotifyQualityRule
+}
+
+/** The container a job can ask for, from the options' wider choice ('opus' is 'auto'). */
+const jobContainerOf = (container: SpotifyOptions['container']): SpotifyJobContainer =>
+  container === 'mp3' || container === 'm4a' || container === 'flac' || container === 'alac'
+    ? container
+    : 'auto'
+
+/** A verified file kept while the other sources are still being tried ("best"). */
+interface Candidate {
+  file: string
+  info: AudioInfo
+  provider: SpotifyProviderId
+  match?: string
 }
 
 interface Job {
@@ -222,12 +266,15 @@ export class SpotifyJobManager {
   }
 
   /** The job's own format; a job from before formats existed follows the options. */
-  private formatOf(job: Job): { container: 'auto' | 'm4a' | 'mp3'; mp3Bitrate: SpotifyMp3Bitrate } {
-    const fallback = this.opts.container
+  private formatOf(job: Job): {
+    container: SpotifyJobContainer
+    mp3Bitrate: SpotifyMp3Bitrate
+    qualityRule: SpotifyQualityRule
+  } {
     return {
-      container:
-        job.format.container ?? (fallback === 'mp3' ? 'mp3' : fallback === 'm4a' ? 'm4a' : 'auto'),
-      mp3Bitrate: job.format.mp3Bitrate ?? this.opts.mp3Bitrate
+      container: job.format.container ?? jobContainerOf(this.opts.container),
+      mp3Bitrate: job.format.mp3Bitrate ?? this.opts.mp3Bitrate,
+      qualityRule: job.format.qualityRule ?? this.opts.qualityRule
     }
   }
 
@@ -299,7 +346,8 @@ export class SpotifyJobManager {
     }
     return this.buildJob(summary, meta.tracks, states, {
       container: meta.container,
-      mp3Bitrate: meta.mp3Bitrate
+      mp3Bitrate: meta.mp3Bitrate,
+      qualityRule: meta.qualityRule
     })
   }
 
@@ -574,10 +622,9 @@ export class SpotifyJobManager {
       createdAt: this.now()
     }
     const jobFormat: SpotifyJobFormat = {
-      container:
-        format.container ??
-        (opts.container === 'mp3' ? 'mp3' : opts.container === 'm4a' ? 'm4a' : 'auto'),
-      mp3Bitrate: format.mp3Bitrate ?? opts.mp3Bitrate
+      container: format.container ?? jobContainerOf(opts.container),
+      mp3Bitrate: format.mp3Bitrate ?? opts.mp3Bitrate,
+      qualityRule: format.qualityRule ?? opts.qualityRule
     }
     const stored: StoredMeta = { head, tracks: meta.tracks, selected: wanted, ...jobFormat }
     await updateJson(this.metaFile(id), () => stored)
@@ -639,7 +686,8 @@ export class SpotifyJobManager {
     }
   }
 
-  retry(jobId: string, indexes?: number[]): void {
+  /** `rule` applies to the retried tracks alone: 'fastest' is "download these lossy". */
+  retry(jobId: string, indexes?: number[], rule?: SpotifyQualityRule): void {
     const job = this.jobs.get(jobId)
     if (!job) return
     const targets = new Set(indexes)
@@ -647,15 +695,19 @@ export class SpotifyJobManager {
     for (const state of job.states) {
       if (IN_FLIGHT.has(state.s)) continue
       const track = job.tracks[state.i]
-      const wanted = indexes ? targets.has(state.i) : state.s === 'failed' || state.s === 'no-match'
+      // With a rule and no indexes ("download these lossy"): only the tracks that had no lossless.
+      const wanted = indexes
+        ? targets.has(state.i)
+        : rule
+          ? state.s === 'no-lossless'
+          : state.s === 'failed' || state.s === 'no-match' || state.s === 'no-lossless'
       if (!wanted || track?.unavailable || state.s === 'queued') continue
       if (state.bytes) {
         job.bytes -= state.bytes
         job.bytesTracks--
       }
-      for (const key of ['err', 'tries', 'match', 'file', 'bytes', 'q', 'lossless', 'p'] as const) {
-        delete state[key]
-      }
+      for (const key of RESET_KEYS) delete state[key]
+      if (rule) state.rule = rule
       this.setStatus(job, state, 'queued')
       if (indexes) this.forceDownload.add(`${jobId}:${state.i}`)
       reset.add(state.i)
@@ -663,7 +715,7 @@ export class SpotifyJobManager {
     // Same-as rows follow their original.
     for (const state of job.states) {
       if (state.dupOf !== undefined && reset.has(state.dupOf) && state.s !== 'queued') {
-        for (const key of ['err', 'file', 'q', 'lossless', 'p'] as const) delete state[key]
+        for (const key of DUP_KEYS) delete state[key]
         this.setStatus(job, state, 'queued')
       }
     }
@@ -856,6 +908,10 @@ export class SpotifyJobManager {
       state.q = original.q
       state.p = original.p
       state.lossless = original.lossless
+      state.bits = original.bits
+      state.rate = original.rate
+      state.fake = original.fake
+      state.note = original.note
     } else {
       state.err = original.err
     }
@@ -891,6 +947,7 @@ export class SpotifyJobManager {
     }
     // Temp files go before the track returns to the queue, so "queued" means "clean".
     await rm(this.tmpDir(job, state.i), { recursive: true, force: true }).catch(() => {})
+    await rm(`${this.tmpDir(job, state.i)}-keep`, { recursive: true, force: true }).catch(() => {})
     if (outcome === 'requeue' || (worker.reason && !TERMINAL.has(state.s))) {
       this.requeue(job, state)
     }
@@ -905,6 +962,21 @@ export class SpotifyJobManager {
     this.markPatch(job, state)
     this.touch(job)
     this.pump()
+  }
+
+  /** What ffmpeg found out about the file, onto the track. A fake lossless file is not lossless. */
+  private applyInfo(state: SpotifyTrackState, info: AudioInfo): void {
+    state.q = info.badge
+    state.lossless = info.lossless
+    if (info.lossless || info.fake) {
+      state.bits = info.bits
+      state.rate = info.rate
+    } else {
+      delete state.bits
+      delete state.rate
+    }
+    if (info.fake) state.fake = true
+    else delete state.fake
   }
 
   private requeue(job: Job, state: SpotifyTrackState): void {
@@ -1003,16 +1075,34 @@ export class SpotifyJobManager {
         return (await this.commit(worker, known, tmpDir, { kind: 'copy' })) ? 'done' : 'requeue'
       }
 
-      const results: Array<'nomatch' | 'transient' | 'fatal'> = []
+      const rule = state.rule ?? this.formatOf(job).qualityRule
+      const results: Array<'nomatch' | 'transient' | 'fatal' | 'failed' | 'lossy'> = []
       let lastMessage = ''
       let unavailable = false
       let eligible = false
-      for (const slot of opts.providerOrder) {
+      let best: Candidate | undefined
+      const keepDir = `${tmpDir}-keep`
+
+      /** Gives the track the file and what is known about it, then tags and saves it. */
+      const finish = async (c: Candidate): Promise<Outcome> => {
+        state.p = c.provider
+        if (c.match) state.match = c.match
+        this.applyInfo(state, c.info)
+        return (await this.commit(worker, c.file, tmpDir, { kind: 'download', info: c.info }))
+          ? 'done'
+          : 'requeue'
+      }
+
+      providers: for (const slot of opts.providerOrder) {
         if (!slot.enabled || this.disabled.has(slot.id)) continue
+        // "Lossless only" never asks a source that cannot give lossless (YouTube, SoundCloud).
+        if (rule === 'lossless-only' && !isLosslessCapable(slot.id)) continue
         const provider = this.deps.providers.find((p) => p.id === slot.id)
         if (!provider) continue
         if (!(await provider.available().catch(() => false))) {
-          unavailable = true
+          // Only the yt-dlp sources are "the engine is missing"; your server, tool or library not
+          // being set up just means they are skipped.
+          if (slot.id === 'youtube' || slot.id === 'soundcloud') unavailable = true
           continue
         }
         if (signal.aborted) return 'requeue'
@@ -1041,12 +1131,37 @@ export class SpotifyJobManager {
               lastMessage = `The file was rejected (${verdict.reason})`
               break
             }
-            state.p = provider.id
-            if (result.match) state.match = result.match
-            state.q = verdict.info.badge
-            state.lossless = verdict.info.lossless
-            const saved = await this.commit(worker, result.file, tmpDir, { kind: 'download' })
-            return saved ? 'done' : 'requeue'
+            const candidate: Candidate = {
+              file: result.file,
+              info: verdict.info,
+              provider: provider.id,
+              match: result.match
+            }
+            if (rule === 'lossless-only' && !verdict.info.lossless) {
+              this.deps.log?.('file is not lossless', {
+                track: `${meta.artists[0] ?? ''} - ${meta.title}`,
+                source: provider.id,
+                badge: verdict.info.badge,
+                fake: verdict.info.fake === true
+              })
+              await unlink(result.file).catch(() => {})
+              results.push('lossy')
+              break
+            }
+            if (rule !== 'best') return finish(candidate)
+            // "Best": keep the better of what the sources gave so far; the rest is thrown away.
+            if (!best || qualityRank(candidate.info) > qualityRank(best.info)) {
+              await mkdir(keepDir, { recursive: true })
+              const kept = join(keepDir, `best${extname(result.file)}`)
+              if (best) await unlink(best.file).catch(() => {})
+              await rename(result.file, kept)
+              best = { ...candidate, file: kept }
+            } else {
+              await unlink(result.file).catch(() => {})
+            }
+            // Nothing beats hi-res lossless, so the other sources are not asked.
+            if (isTopQuality(best.info)) break providers
+            break
           }
           this.deps.log?.('source gave no file', {
             track: `${meta.artists[0] ?? ''} - ${meta.title}`,
@@ -1070,6 +1185,11 @@ export class SpotifyJobManager {
             lastMessage = result.message
             break
           }
+          if (result.kind === 'failed') {
+            results.push('failed')
+            lastMessage = result.message
+            break
+          }
           results.push('transient')
           lastMessage = 'message' in result ? result.message : lastMessage
           if (attempt < MAX_TRIES) {
@@ -1079,7 +1199,18 @@ export class SpotifyJobManager {
         }
       }
       if (signal.aborted) return 'requeue'
+      if (best) return finish(best)
 
+      if (rule === 'lossless-only') {
+        // A source that failed outright is a failure; otherwise there simply is no lossless file.
+        if (results.some((r) => r === 'transient' || r === 'fatal' || r === 'failed')) {
+          state.err = lastMessage || 'The download failed'
+          this.setStatus(job, state, 'failed')
+          return results[results.length - 1] === 'transient' ? 'net-fail' : 'other'
+        }
+        this.setStatus(job, state, 'no-lossless')
+        return 'other'
+      }
       if (!eligible) {
         if (unavailable) {
           this.requeue(job, state)
@@ -1155,7 +1286,7 @@ export class SpotifyJobManager {
     worker: Worker,
     source: string,
     tmpDir: string,
-    mode: { kind: 'download' | 'copy' }
+    mode: { kind: 'download' | 'copy'; info?: AudioInfo }
   ): Promise<boolean> {
     const { job, state, ctrl } = worker
     const signal = ctrl.signal
@@ -1163,9 +1294,19 @@ export class SpotifyJobManager {
     const opts = this.opts
     const ffmpeg = this.deps.ffmpegPath() as string
     const format = this.formatOf(job)
-    const toMp3 = mode.kind === 'download' && format.container === 'mp3'
     const sourceExt = extname(source).toLowerCase()
-    const ext = toMp3 ? '.mp3' : sourceExt === '.webm' || !sourceExt ? '.opus' : sourceExt
+    // What to write: FLAC and ALAC only from a genuinely lossless source (D9), never a transcode
+    // of a lossy one; such a job keeps the original and says so.
+    const plan =
+      mode.kind === 'download' && mode.info
+        ? planOutput(format.container, mode.info, opts.hiresMode, sourceExt)
+        : {
+            ext: sourceExt === '.webm' || !sourceExt ? '.opus' : sourceExt,
+            codec: 'keep' as const,
+            to1644: false,
+            note: undefined
+          }
+    const ext = plan.ext
     const stage = join(tmpDir, `out${ext}`)
 
     if (mode.kind === 'copy') {
@@ -1185,17 +1326,18 @@ export class SpotifyJobManager {
         meta,
         trackTotal: job.tracks.length,
         coverFile: cover,
-        container: toMp3 ? 'mp3' : 'keep',
+        container: plan.codec,
+        to1644: plan.to1644,
         mp3Bitrate: format.mp3Bitrate,
         comment: meta.id ? canonicalSpotifyUrl({ kind: 'track', id: meta.id }) : '',
         signal
       })
-      if (toMp3) {
-        const again = await verifyAudio(stage, ffmpeg, 0, 0)
-        if (again.ok) {
-          state.q = again.info.badge
-          state.lossless = false
-        }
+      if (plan.note) state.note = plan.note
+      else delete state.note
+      if (plan.codec !== 'keep') {
+        // Re-encoded: the badge describes the file that was written (no spectral pass again).
+        const again = await verifyAudio(stage, ffmpeg, 0, 0, { spectral: false })
+        if (again.ok) this.applyInfo(state, again.info)
       }
     }
     if (signal.aborted) return false

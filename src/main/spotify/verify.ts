@@ -11,8 +11,12 @@ export interface AudioInfo {
   bits?: number
   kbps?: number
   durationMs: number
+  /** True only for a genuinely lossless file: a lossless codec whose audio is not band-limited. */
   lossless: boolean
-  /** 'OPUS 141k', 'AAC 128k', 'MP3 320k', 'FLAC 16/44.1', 'FLAC 24/96'. */
+  /** A lossless container whose audio has (almost) nothing above 16 kHz: a lossy source. Its
+   * `lossless` is false and its badge names only the codec. */
+  fake?: boolean
+  /** 'OPUS 141k', 'AAC 128k', 'MP3 320k', 'FLAC 16/44.1', 'FLAC 24/96'; 'FLAC' when `fake`. */
   badge: string
 }
 
@@ -99,6 +103,80 @@ export function qualityBadge(
   return info.kbps ? `${name} ${info.kbps}k` : name
 }
 
+const SPECTRAL_SPLIT_HZ = 16_000
+const SPECTRAL_WINDOW_S = 30
+/** Energy above 16 kHz this far (dB) under the whole band, or this low (dBFS), is "almost none". */
+const SPECTRAL_RELATIVE_DB = 70
+const SPECTRAL_FLOOR_DBFS = -95
+
+function runFfmpegLog(ffmpegPath: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      ffmpegPath,
+      ['-hide_banner', '-nostats', ...args],
+      { maxBuffer: 4 * 1024 * 1024, windowsHide: true, timeout: 60_000 },
+      (error, _stdout, stderr) => (error ? reject(error) : resolve(String(stderr)))
+    )
+  })
+}
+
+/** The "RMS level dB" of astats' Overall block, in dBFS (-Infinity for digital silence). */
+export function parseRmsDb(log: string): number | null {
+  const all = [...log.matchAll(/RMS level dB:\s*(-?inf|-?[\d.]+)/gi)]
+  const last = all[all.length - 1]?.[1]
+  if (last === undefined) return null
+  return /inf/i.test(last) ? -Infinity : Number(last)
+}
+
+/** True when the energy above 16 kHz is tiny next to the whole band (a lossy source). */
+export function isBandLimited(fullDb: number, highDb: number): boolean {
+  if (fullDb === -Infinity) return false
+  return fullDb - highDb >= SPECTRAL_RELATIVE_DB || highDb <= SPECTRAL_FLOOR_DBFS
+}
+
+/**
+ * A cheap spectral check of a lossless file: ffmpeg measures the RMS of 30 s from the middle of
+ * the track, once over the whole band and once above 16 kHz (a 20th-order crossover). Null when it
+ * cannot tell (short file, odd rate, ffmpeg failure): the file is then trusted as it is. It is a
+ * heuristic: a lossy source whose own low-pass sits above 16 kHz (most 192 kb/s and up) passes.
+ */
+export async function spectralCheck(
+  ffmpegPath: string,
+  file: string,
+  info: { rate: number; durationMs: number }
+): Promise<{ fullDb: number; highDb: number; fake: boolean } | null> {
+  if (info.rate < 44_000 || info.durationMs < 2000) return null
+  const start = Math.max(0, info.durationMs / 2000 - SPECTRAL_WINDOW_S / 2)
+  const window = ['-ss', start.toFixed(2), '-t', String(SPECTRAL_WINDOW_S), '-i', file]
+  const stats = 'astats=measure_perchannel=none:measure_overall=RMS_level'
+  try {
+    const [full, high] = await Promise.all([
+      runFfmpegLog(ffmpegPath, [...window, '-af', stats, '-f', 'null', '-']),
+      runFfmpegLog(ffmpegPath, [
+        ...window,
+        '-filter_complex',
+        `[0:a]acrossover=split=${SPECTRAL_SPLIT_HZ}:order=20th[lo][hi];[lo]anullsink;[hi]${stats}[o]`,
+        '-map',
+        '[o]',
+        '-f',
+        'null',
+        '-'
+      ])
+    ])
+    const fullDb = parseRmsDb(full)
+    const highDb = parseRmsDb(high)
+    if (fullDb === null || highDb === null) return null
+    return { fullDb, highDb, fake: isBandLimited(fullDb, highDb) }
+  } catch {
+    return null
+  }
+}
+
+export interface VerifyOptions {
+  /** Run the spectral check on lossless files (default true). */
+  spectral?: boolean
+}
+
 /**
  * Reads the first 12 bytes, then ffmpeg's stream info. `expectedMs` is what Spotify says the
  * track lasts; a file outside `toleranceMs` of that is rejected as `duration`.
@@ -107,7 +185,8 @@ export async function verifyAudio(
   file: string,
   ffmpegPath: string,
   expectedMs: number,
-  toleranceMs: number
+  toleranceMs: number,
+  options: VerifyOptions = {}
 ): Promise<VerifyResult> {
   let head: Uint8Array
   let size = 0
@@ -142,12 +221,23 @@ export async function verifyAudio(
     return { ok: false, reason: 'duration' }
   }
 
-  const lossless = LOSSLESS.has(parsed.codec)
+  const container = LOSSLESS.has(parsed.codec)
+  let fake = false
+  if (container && options.spectral !== false) {
+    fake = (await spectralCheck(ffmpegPath, file, parsed))?.fake === true
+  }
+  // A lossless container with a lossy source is lossy (D9).
+  const lossless = container && !fake
   // Opus files often carry no bit rate line in the banner. The average over the file is then
   // the honest figure: bytes × 8 over milliseconds gives kb/s.
   const kbps =
     parsed.kbps ??
-    (!lossless && parsed.durationMs > 0 ? Math.round((size * 8) / parsed.durationMs) : undefined)
+    (!container && parsed.durationMs > 0 ? Math.round((size * 8) / parsed.durationMs) : undefined)
   const withFlags = { ...parsed, kbps, lossless }
+  if (fake) {
+    // The container's bits and rate say nothing about a lossy source, so the badge names the codec only.
+    const lossy = { ...parsed, kbps: undefined, lossless: false }
+    return { ok: true, info: { ...lossy, fake: true, badge: parsed.codec.toUpperCase() } }
+  }
   return { ok: true, info: { ...withFlags, badge: qualityBadge(withFlags) } }
 }

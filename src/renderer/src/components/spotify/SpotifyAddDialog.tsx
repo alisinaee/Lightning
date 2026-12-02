@@ -21,10 +21,12 @@ import {
   type SpotifyMetaErrorCode,
   type SpotifyMp3Bitrate,
   type SpotifyProbeProgress,
+  type SpotifyQualityRule,
   type SpotifyTestResult,
   type SpotifyTrackMeta,
   type SpotifyUnavailable
 } from '@shared/spotify'
+import { LOSSLESS_CAPABLE_PROVIDERS } from '@shared/spotify'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
@@ -55,7 +57,7 @@ const SELECT =
   'h-7 rounded-md border-[0.5px] border-input bg-[var(--input-bg)] px-2 text-[12px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 const STEP_IN = 'animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-out'
 
-type Format = 'original' | 'm4a' | 'mp3'
+type Format = 'original' | 'm4a' | 'mp3' | 'flac' | 'alac'
 type Filter = 'all' | 'new' | 'downloaded'
 type DupAction = 'skip' | 'again'
 
@@ -140,25 +142,35 @@ function middle(path: string, max = 46): string {
 }
 
 const formatOf = (container: string | undefined): Format =>
-  container === 'm4a' ? 'm4a' : container === 'mp3' ? 'mp3' : 'original'
+  container === 'm4a' || container === 'mp3' || container === 'flac' || container === 'alac'
+    ? container
+    : 'original'
 
 /** Paste a Spotify link, read it, pick the tracks, choose a folder, start. One dialog. */
 export function SpotifyAddDialog(): React.JSX.Element {
   const open = useSpotifyStore((store) => store.addDialog.open)
   const url = useSpotifyStore((store) => store.addDialog.url)
+  const preselect = useSpotifyStore((store) => store.addDialog.preselect)
   const closeAdd = useSpotifyStore((store) => store.closeAdd)
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeAdd()}>
       <DialogContent className="flex max-h-[calc(100%-2rem)] w-[600px] max-w-[calc(100%-2rem)] flex-col gap-0 p-0 sm:max-w-[calc(100%-2rem)]">
         {/* Mounted only while open, so each opening starts fresh. Closing stops a running read. */}
-        {open && <SpotifyAddForm initialUrl={url ?? ''} />}
+        {open && <SpotifyAddForm initialUrl={url ?? ''} preselect={preselect} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Element {
+function SpotifyAddForm({
+  initialUrl,
+  preselect
+}: {
+  initialUrl: string
+  /** Spotify track ids to tick (and only those), from the browser extension. */
+  preselect?: string[]
+}): React.JSX.Element {
   const closeAdd = useSpotifyStore((store) => store.closeAdd)
   const setOptionsOpen = useSpotifyStore((store) => store.setOptionsOpen)
   const options = useSpotifyStore((store) => store.options)
@@ -181,6 +193,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
   const [folderPick, setFolderPick] = useState<string | null>(null)
   const [format, setFormat] = useState<Format>('original')
   const [bitrate, setBitrate] = useState<SpotifyMp3Bitrate>(320)
+  const [quality, setQuality] = useState<SpotifyQualityRule>('fastest')
   const [test, setTest] = useState<SpotifyTestResult | null>(null)
   const [testing, setTesting] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -195,6 +208,8 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
   const autoRan = useRef(false)
   // The first duplicate check of a read also makes the first selection.
   const selectedOnce = useRef(false)
+  // The rows the browser extension picked: they keep their tick when duplicates are unticked.
+  const pickedRows = useRef(new Set<number>())
   const dupActionRef = useRef<DupAction>('skip')
   // Format: set from the options once, then by the suggestion until the person picks one.
   const formatTouched = useRef(false)
@@ -229,6 +244,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
     formatInit.current = true
     if (!formatTouched.current) setFormat(formatOf(options.container))
     setBitrate(options.mp3Bitrate)
+    setQuality(options.qualityRule)
   }, [options])
 
   // With the clipboard tracking on, a Spotify link on it fills the field (never over what's typed).
@@ -370,19 +386,24 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
         if (!alive) return
         selectedOnce.current = true
         const next = new Set<number>()
+        const wanted = preselect?.length ? new Set(preselect) : null
         for (let index = 0; index < read; index++) {
           const track = all[index]
-          if (
-            track &&
-            !track.unavailable &&
-            (dupActionRef.current === 'again' || !skip.has(index))
-          ) {
-            next.add(index)
-          }
+          if (!track || track.unavailable) continue
+          if (wanted) {
+            // Exactly the rows the browser picked, whether or not they are downloaded already.
+            if (track.id && wanted.has(track.id)) {
+              next.add(index)
+              pickedRows.current.add(index)
+            }
+          } else if (dupActionRef.current === 'again' || !skip.has(index)) next.add(index)
         }
         setSelected(next)
       } else if (dupActionRef.current === 'skip') {
-        setSelected((prev) => new Set([...prev].filter((index) => !skip.has(index))))
+        setSelected(
+          (prev) =>
+            new Set([...prev].filter((index) => !skip.has(index) || pickedRows.current.has(index)))
+        )
       }
     }
     void window.lightning
@@ -391,7 +412,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
     return () => {
       alive = false
     }
-  }, [step, folder, read, loadAll])
+  }, [step, folder, read, loadAll, preselect])
 
   const rows = useMemo<number[] | null>(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -582,7 +603,8 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
         selected: [...selected].sort((a, b) => a - b),
         dir: folder || undefined,
         container: format === 'original' ? 'auto' : format,
-        mp3Bitrate: format === 'mp3' ? bitrate : undefined
+        mp3Bitrate: format === 'mp3' ? bitrate : undefined,
+        qualityRule: quality
       })
       if (result.warning) {
         // Shown here, so the warning is read before the dialog goes away.
@@ -639,7 +661,30 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
         ? test?.formats?.premium
           ? t('M4A 256 kb/s — your YouTube Music Premium sign-in allows it')
           : t('AAC, 128 kb/s (256 kb/s with YouTube Music Premium)')
-        : t('Re-encoded from the original, for older players')
+        : format === 'flac' || format === 'alac'
+          ? t('Lossless sources only. A lossy source is kept as it is.')
+          : t('Re-encoded from the original, for older players')
+
+  const formatChoices: Array<[Format, string]> = [
+    ['original', t('Original')],
+    ['m4a', 'M4A'],
+    ['mp3', 'MP3']
+  ]
+  if (
+    options?.providerOrder.some(
+      (slot) => slot.enabled && LOSSLESS_CAPABLE_PROVIDERS.includes(slot.id)
+    ) ||
+    format === 'flac' ||
+    format === 'alac'
+  ) {
+    formatChoices.push(['flac', 'FLAC'], ['alac', 'ALAC'])
+  }
+
+  // FLAC and ALAC are offered once a source that can give lossless is switched on.
+  const losslessSource =
+    options?.providerOrder.some(
+      (slot) => slot.enabled && LOSSLESS_CAPABLE_PROVIDERS.includes(slot.id)
+    ) ?? false
 
   const matchLine = (): string => {
     if (!test?.ok || !test.match || !test.track) return ''
@@ -988,13 +1033,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
                     spacing={0.5}
                     className="bg-secondary p-0.5"
                   >
-                    {(
-                      [
-                        ['original', t('Original')],
-                        ['m4a', 'M4A'],
-                        ['mp3', 'MP3']
-                      ] as const
-                    ).map(([value, label]) => {
+                    {formatChoices.map(([value, label]) => {
                       const suggested =
                         test?.ok === true &&
                         (test.suggested === 'm4a' ? value === 'm4a' : value === 'original')
@@ -1017,7 +1056,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
                   </ToggleGroup>
                   {format === 'mp3' && (
                     <label className="flex items-center gap-1.5 text-muted-foreground">
-                      {t('Quality')}
+                      {t('MP3 quality')}
                       <select
                         className={SELECT}
                         value={bitrate}
@@ -1033,6 +1072,20 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
                       </select>
                     </label>
                   )}
+                  <label className="flex items-center gap-1.5 text-muted-foreground">
+                    {t('Quality')}
+                    <select
+                      className={SELECT}
+                      value={quality}
+                      onChange={(event) => setQuality(event.target.value as SpotifyQualityRule)}
+                    >
+                      <option value="fastest">{t('Fastest')}</option>
+                      <option value="best">{t('Best available')}</option>
+                      <option value="lossless-only" disabled={!losslessSource}>
+                        {t('Lossless only')}
+                      </option>
+                    </select>
+                  </label>
                 </div>
                 <p className="ps-[calc(4rem+0.75rem)] text-[11.5px] text-muted-foreground">
                   {formatHint}

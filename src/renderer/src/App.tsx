@@ -208,9 +208,40 @@ function App(): React.JSX.Element {
         }
         store.openMultiLinks(seed, fromClipboard)
       } else if (command === 'spotify-link') {
-        // From the clipboard: a Spotify link for the add dialog to read.
+        // A Spotify link for the add dialog to read: plain text (the clipboard), or JSON with the
+        // Spotify track ids the browser extension picked.
         store.setView({ name: 'spotify' })
-        useSpotifyStore.getState().openAdd(argument ?? undefined)
+        let url = argument ?? undefined
+        let preselect: string[] | undefined
+        if (url?.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(url) as { url?: unknown; preselect?: unknown }
+            if (typeof parsed.url === 'string') {
+              url = parsed.url
+              if (Array.isArray(parsed.preselect)) {
+                preselect = parsed.preselect.filter((id): id is string => typeof id === 'string')
+              }
+            }
+          } catch {
+            // Not JSON after all: it is taken as the link.
+          }
+        }
+        useSpotifyStore.getState().openAdd(url, preselect)
+      } else if (command === 'focus-job') {
+        // A row of the browser extension's Recent list: that section, and the job for Spotify.
+        try {
+          const parsed = JSON.parse(argument ?? '') as { kind?: unknown; id?: unknown }
+          if (parsed.kind === 'spotify') {
+            store.setView({ name: 'spotify' })
+            if (typeof parsed.id === 'string') void useSpotifyStore.getState().watch(parsed.id)
+          } else if (parsed.kind === 'youtube') store.setView({ name: 'youtube' })
+          else if (parsed.kind === 'telegram') store.setView({ name: 'telegram', kind: null })
+          else if (parsed.kind === 'download' && typeof parsed.id === 'string')
+            store.setView({ name: 'download', id: parsed.id })
+          else store.setView({ name: 'list' })
+        } catch {
+          // A malformed command is ignored.
+        }
       } else if (command === 'telegram-links') {
         // From the clipboard offer: the Telegram message links that were copied.
         let links: string[] = []

@@ -146,7 +146,9 @@ export function SpotifyScreen({
   const pausable = chosen.filter((job) => job.status === 'running' || job.status === 'queued')
   const resumable = chosen.filter((job) => job.status === 'paused' || job.status === 'held')
   const retryable = chosen.filter(
-    (job) => job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
+    (job) =>
+      job.counts.failed + job.counts['no-match'] + job.counts['no-lossless'] > 0 ||
+      job.status === 'error'
   )
   const cancellable = pausable
 
@@ -185,7 +187,9 @@ export function SpotifyScreen({
   const running = visible.filter((job) => job.status === 'running' || job.status === 'queued')
   const pausedAll = visible.filter((job) => job.status === 'paused')
   const failedAll = visible.filter(
-    (job) => job.counts.failed + job.counts['no-match'] > 0 || job.status === 'error'
+    (job) =>
+      job.counts.failed + job.counts['no-match'] + job.counts['no-lossless'] > 0 ||
+      job.status === 'error'
   )
 
   const toggleAll = (on: boolean): void => setSelected(on ? new Set(listedIds) : new Set())

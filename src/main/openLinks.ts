@@ -72,15 +72,35 @@ export function takePendingLink(): PendingLink | null {
   return next
 }
 
-/** Brings the window forward and opens the Spotify section's Add dialog with the link. */
-export function offerSpotify(url: string, window: BrowserWindow | null): void {
+/** Brings the window forward and opens the Spotify section's Add dialog with the link. With
+ * `preselect` (Spotify track ids), the dialog ticks exactly those tracks once it has read the link. */
+export function offerSpotify(
+  url: string,
+  window: BrowserWindow | null,
+  preselect?: string[]
+): void {
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   // Brings Lightning itself to the front, not just its window, when another app is in front.
   app.focus({ steal: true })
   window.focus()
-  window.webContents.send(IpcChannels.appCommand, 'spotify-link', url)
+  window.webContents.send(
+    IpcChannels.appCommand,
+    'spotify-link',
+    preselect && preselect.length > 0 ? JSON.stringify({ url, preselect }) : url
+  )
+}
+
+/** Brings the window forward on a section and, where it is cheap, on one job in it (a row of the
+ * browser extension's Recent list). */
+export function offerFocus(kind: string, id: string, window: BrowserWindow | null): void {
+  if (!window || window.isDestroyed()) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  app.focus({ steal: true })
+  window.focus()
+  window.webContents.send(IpcChannels.appCommand, 'focus-job', JSON.stringify({ kind, id }))
 }
 
 /** Brings the window forward and opens Add several links with the links that were copied together. */

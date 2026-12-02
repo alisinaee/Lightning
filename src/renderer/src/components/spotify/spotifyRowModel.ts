@@ -78,7 +78,7 @@ export function describeSpotifyTrack(state: SpotifyTrackState): RowInfo {
       ? 'downloading'
       : state.s === 'failed'
         ? 'failed'
-        : state.s === 'no-match' || state.s === 'skipped'
+        : state.s === 'no-match' || state.s === 'no-lossless' || state.s === 'skipped'
           ? 'attention'
           : 'queued'
   const label = (() => {
@@ -97,16 +97,20 @@ export function describeSpotifyTrack(state: SpotifyTrackState): RowInfo {
         return t('Skipped')
       case 'no-match':
         return t('No match')
+      case 'no-lossless':
+        return t('No lossless source')
       case 'failed':
         return t('Failed')
     }
   })()
   const errorText = state.err ? t(state.err) : undefined
+  // A finished track says why it is not in the format asked for (a lossy source kept as it is).
+  const noteText = done && state.note ? t(state.note) : undefined
   return {
     status: statusKey,
     label,
-    reason: state.s === 'failed' ? errorText?.split('\n')[0] : undefined,
-    reasonFull: state.s === 'failed' ? errorText : undefined,
+    reason: state.s === 'failed' ? errorText?.split('\n')[0] : noteText,
+    reasonFull: state.s === 'failed' ? errorText : noteText,
     percent,
     bar: moving,
     received: state.bytes ?? 0,
@@ -129,13 +133,21 @@ export function providerName(id: SpotifyProviderId | undefined): string {
       return t('Your server')
     case 'tool':
       return t('Your tool')
+    case 'library':
+      return t('My music library')
     default:
       return ''
   }
 }
 
-/** The sources a person can switch on and order in the options (the server and tool are not offered yet). */
-export const LISTED_SOURCES: readonly SpotifyProviderId[] = ['youtube', 'soundcloud']
+/** The sources a person can switch on and order in the options. */
+export const LISTED_SOURCES: readonly SpotifyProviderId[] = [
+  'youtube',
+  'soundcloud',
+  'server',
+  'tool',
+  'library'
+]
 
 /** A source's name where sources are listed, as the options and the add dialog say it. */
 export function sourceName(id: SpotifyProviderId): string {

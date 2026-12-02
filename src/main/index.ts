@@ -3,6 +3,7 @@ import { removeStaleTemps } from './jsonFile'
 import { registerGrantPanel } from './permissions'
 import { registerGlassWindow } from './glass'
 import { externalStates } from './externalActivity'
+import { buildActivity } from './activity'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, session, shell } from 'electron'
 import { installAppMenu, installTray } from './appMenu'
@@ -401,7 +402,14 @@ app.whenReady().then(async () => {
     (body) => youtube?.fromBrowser(body) ?? Promise.resolve(false),
     (body) => youtube?.fromBrowserBatch(body) ?? Promise.resolve(0),
     () => youtube?.browserRequests() ?? { youtubeCookies: false },
-    (body) => youtube?.fromBrowserCookies(body) ?? Promise.resolve(0)
+    (body) => youtube?.fromBrowserCookies(body) ?? Promise.resolve(0),
+    (url, trackIds) =>
+      spotify ? spotify.startFromLink(url, trackIds) : Promise.reject(new Error('not ready')),
+    () =>
+      buildActivity({
+        states: [...(downloadManager?.liveStates() ?? []), ...externalStates()],
+        spotify: spotify?.jobList() ?? []
+      })
   )
   await applyBehavior(await loadSettings())
   if (testKnobs.hideWindow) app.dock?.hide()

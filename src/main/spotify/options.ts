@@ -2,10 +2,11 @@
 // keys, encrypted). The crypto is passed in, so this module has no Electron import.
 
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import {
   DEFAULT_SPOTIFY_OPTIONS,
   SPOTIFY_MP3_BITRATES,
+  SPOTIFY_QUALITY_RULES,
   type SpotifyOptions,
   type SpotifyProviderId
 } from '../../shared/spotify'
@@ -37,8 +38,17 @@ type Stored = Omit<SpotifyOptions, 'spotifyApp' | 'server'> & {
   server: { baseUrl: string }
 }
 
-const PROVIDER_IDS: readonly SpotifyProviderId[] = ['youtube', 'soundcloud', 'server', 'tool']
-const CONTAINERS = ['auto', 'opus', 'm4a', 'mp3'] as const
+const PROVIDER_IDS: readonly SpotifyProviderId[] = [
+  'youtube',
+  'soundcloud',
+  'server',
+  'tool',
+  'library'
+]
+const CONTAINERS = ['auto', 'opus', 'm4a', 'mp3', 'flac', 'alac'] as const
+const HIRES_MODES = ['keep', '16-44'] as const
+const MAX_FOLDERS = 50
+const MAX_EXPECTS = 8
 const PATTERNS = ['{artist} - {title}', '{n} - {artist} - {title}', '{title}'] as const
 const LYRICS = ['off', 'lrc', 'embed'] as const
 const DEDUPE = ['copy', 'skip', 'download'] as const
@@ -116,6 +126,29 @@ function cleanArgs(value: unknown): string[] {
     .slice(0, MAX_ARGS)
 }
 
+/** File extensions without dots, lower case: 'FLAC', '.m4a' -> 'flac', 'm4a'. */
+export function cleanExpects(value: unknown): string[] {
+  const list = typeof value === 'string' ? value.split(/[\s,;]+/) : value
+  if (!Array.isArray(list)) return []
+  const out: string[] = []
+  for (const item of list) {
+    if (typeof item !== 'string') continue
+    const ext = item.trim().replace(/^\./, '').toLowerCase()
+    if (/^[a-z0-9]{1,8}$/.test(ext) && !out.includes(ext)) out.push(ext)
+  }
+  return out.slice(0, MAX_EXPECTS)
+}
+
+function cleanFolders(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const item of value) {
+    const folder = text(item, '', 4096)
+    if (folder && isAbsolute(folder) && !out.includes(folder)) out.push(folder)
+  }
+  return out.slice(0, MAX_FOLDERS)
+}
+
 /** Keeps only known, in-range values. Anything damaged or unknown falls back to the defaults. */
 function clean(raw: unknown): Stored {
   const input = isObject(raw) ? raw : {}
@@ -140,8 +173,13 @@ function clean(raw: unknown): Stored {
     server: { baseUrl: cleanBaseUrl(server.baseUrl) },
     tool: {
       path: text(tool.path, d.tool.path),
-      args: cleanArgs(tool.args)
-    }
+      args: cleanArgs(tool.args),
+      expects: cleanExpects(tool.expects),
+      presetName: text(tool.presetName, '', 80)
+    },
+    libraryFolders: cleanFolders(input.libraryFolders),
+    qualityRule: pick(input.qualityRule, SPOTIFY_QUALITY_RULES, d.qualityRule),
+    hiresMode: pick(input.hiresMode, HIRES_MODES, d.hiresMode)
   }
 }
 

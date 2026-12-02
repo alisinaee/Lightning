@@ -18,6 +18,7 @@ import type {
   SpotifyOptions,
   SpotifyProbeProgress,
   SpotifyProbeResult,
+  SpotifyQualityRule,
   SpotifyStartRequest,
   SpotifyTrackPatch
 } from '../shared/spotify'
@@ -124,7 +125,8 @@ const lightningApi = {
   spotifyPause: (jobIds: string[]) => invoke('spotifyPause', jobIds),
   spotifyResume: (jobIds: string[]) => invoke('spotifyResume', jobIds),
   spotifyCancel: (jobIds: string[]) => invoke('spotifyCancel', jobIds),
-  spotifyRetry: (jobId: string, indexes?: number[]) => invoke('spotifyRetry', jobId, indexes),
+  spotifyRetry: (jobId: string, indexes?: number[], rule?: SpotifyQualityRule) =>
+    invoke('spotifyRetry', jobId, indexes, rule),
   spotifyRemove: (jobIds: string[], options: { trashFiles: boolean }) =>
     invoke('spotifyRemove', jobIds, options),
   spotifyReveal: (jobId: string, index?: number) => invoke('spotifyReveal', jobId, index),
@@ -137,6 +139,10 @@ const lightningApi = {
     invoke('spotifySetSecret', which, value),
   spotifyChooseFolder: (defaultPath?: string) => invoke('spotifyChooseFolder', defaultPath),
   spotifyPickTool: () => invoke('spotifyPickTool'),
+  spotifyTestServer: () => invoke('spotifyTestServer'),
+  spotifyImportPreset: () => invoke('spotifyImportPreset'),
+  spotifyLibraryStatus: () => invoke('spotifyLibraryStatus'),
+  spotifyLibraryScan: () => invoke('spotifyLibraryScan'),
   youtubeSetOptions: (options: Partial<YoutubeOptions>): Promise<YoutubeOptions> =>
     invoke('youtubeSetOptions', options),
   youtubeChooseFolder: (defaultPath?: string): Promise<string | null> =>

@@ -265,7 +265,7 @@ test.describe('provider order option', () => {
     decryptString: () => ''
   }
 
-  test('the default is YouTube on, SoundCloud on, server off, tool off', async () => {
+  test('the default is YouTube on, SoundCloud on, server, tool and library off', async () => {
     const store = createSpotifyOptionsStore(
       mkdtempSync(join(tmpdir(), 'lightning-sc-opt-')),
       crypto
@@ -274,7 +274,8 @@ test.describe('provider order option', () => {
       { id: 'youtube', enabled: true },
       { id: 'soundcloud', enabled: true },
       { id: 'server', enabled: false },
-      { id: 'tool', enabled: false }
+      { id: 'tool', enabled: false },
+      { id: 'library', enabled: false }
     ])
   })
 
@@ -295,7 +296,8 @@ test.describe('provider order option', () => {
       { id: 'youtube', enabled: true },
       { id: 'soundcloud', enabled: true },
       { id: 'server', enabled: true },
-      { id: 'tool', enabled: false }
+      { id: 'tool', enabled: false },
+      { id: 'library', enabled: false }
     ])
   })
 
@@ -315,7 +317,8 @@ test.describe('provider order option', () => {
       'soundcloud:false',
       'youtube:true',
       'server:false',
-      'tool:false'
+      'tool:false',
+      'library:false'
     ])
   })
 })

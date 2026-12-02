@@ -2,6 +2,7 @@ import { t } from '@shared/i18n/react'
 import { memo, type CSSProperties } from 'react'
 import {
   Copy,
+  DownloadSimple as ArrowDown,
   FolderOpen,
   ArrowClockwise as RotateCw,
   ArrowSquareOut as ExternalLink
@@ -54,7 +55,8 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
         }
       : base
   const done = state.s === 'done'
-  const failed = state.s === 'failed' || state.s === 'no-match'
+  const failed = state.s === 'failed' || state.s === 'no-match' || state.s === 'no-lossless'
+  const noLossless = state.s === 'no-lossless'
   const number = state.i + 1
   const title = meta?.title ?? t('Track {number}', { number })
   const artists = meta?.artists.join(', ') ?? ''
@@ -95,6 +97,16 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
             label: t('Try again'),
             icon: RotateCw,
             run: () => void retry(jobId, [state.i])
+          }
+        ]
+      : []),
+    ...(noLossless
+      ? [
+          {
+            id: 'lossy',
+            label: t('Download this lossy'),
+            icon: ArrowDown,
+            run: () => void retry(jobId, [state.i], 'fastest')
           }
         ]
       : []),
@@ -140,7 +152,14 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
           />
           <div className="flex min-w-0 items-center gap-1.5">
             {state.q && (
-              <SpotifyBadge quality={state.q} lossless={state.lossless} provider={state.p} />
+              <SpotifyBadge
+                quality={state.q}
+                lossless={state.lossless}
+                fake={state.fake}
+                bits={state.bits}
+                rate={state.rate}
+                provider={state.p}
+              />
             )}
             <span dir="auto" className="truncate text-[11px] leading-none text-muted-foreground">
               {artists || ' '}
