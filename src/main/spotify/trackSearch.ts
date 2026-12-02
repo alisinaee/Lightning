@@ -5,11 +5,22 @@
 //   a. YouTube Music songs: the ISRC when the track has one, then "<artist> <title>". When the
 //      artist and title search finds no song at all, YouTube Music is not available from here and
 //      is skipped for the rest of the session.
-//   b. YouTube videos: "<artist> - <title> audio", then "<artists> <title>".
+//   b. YouTube videos: "<artist> - <title> audio", then "<artists> <title>", then the same
+//      without accents ("Cloe" for "Cloē") when that differs.
+//   c. Nothing passed: the same song in a version of another length (see pickOtherVersion), on
+//      the normal strictness only. The track says so ("A version 33 s longer").
 // The first accepted pick (see match.ts) wins. yt-dlp searches only when no YouTube call got an
 // answer at all (the network failed), never because the lists were empty.
 
-import { describeTop, pick, queries, score, splitTitle, type MatchCandidate } from './match'
+import {
+  describeTop,
+  pick,
+  pickOtherVersion,
+  queries,
+  score,
+  splitTitle,
+  type MatchCandidate
+} from './match'
 import type { FetchLike } from './fetchTypes'
 import type { ProviderResult } from './providers/types'
 import { searchCandidates, type YoutubeProviderDeps } from './providers/youtube'
@@ -30,7 +41,13 @@ export interface SearchStats {
 }
 
 export type SearchOutcome =
-  | { ok: true; picked: MatchCandidate | null; stats: SearchStats }
+  | {
+      ok: true
+      picked: MatchCandidate | null
+      stats: SearchStats
+      /** Set when the pick is another version: seconds longer (+) or shorter (-) than Spotify's. */
+      offset?: number
+    }
   | { ok: false; result: ProviderResult; stats: SearchStats }
 
 export type TrackSearch = (track: SpotifyTrackMeta, signal?: AbortSignal) => Promise<SearchOutcome>
@@ -115,6 +132,8 @@ export function createTrackSearch(deps: TrackSearchDeps): TrackSearch {
       `${artists[0] ?? ''} - ${core} audio`.trim(),
       `${artists.join(' ')} ${core}`.trim()
     ]
+    const plain = stripAccents(`${artists[0] ?? ''} ${core}`).trim()
+    if (plain !== `${artists[0] ?? ''} ${core}`.trim()) videoQueries.push(plain)
     for (const q of videoQueries) {
       if (signal?.aborted) return cancelled()
       let found: MatchCandidate[]
@@ -152,6 +171,19 @@ export function createTrackSearch(deps: TrackSearchDeps): TrackSearch {
       }
     }
 
+    if (strictness === 'normal') {
+      const other = pickOtherVersion(track, [...seen.values()])
+      if (other) {
+        deps.log?.('info', 'took another version', {
+          track: trackLabel(track),
+          title: other.c.title,
+          channel: other.c.channel,
+          offset: other.offset
+        })
+        return { ok: true, picked: other.c, stats, offset: other.offset }
+      }
+    }
+
     deps.log?.('info', 'no match', {
       track: trackLabel(track),
       ytm: stats.ytm,
@@ -161,6 +193,14 @@ export function createTrackSearch(deps: TrackSearchDeps): TrackSearch {
     })
     return { ok: true, picked: null, stats }
   }
+}
+
+/** Latin letters without their marks: "Cloē" -> "Cloe". Other scripts are left as they are. */
+function stripAccents(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
 }
 
 function errorText(error: unknown): string {

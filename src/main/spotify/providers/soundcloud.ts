@@ -5,7 +5,14 @@
 import type { ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import type { SpotifyTrackMeta } from '../../../shared/spotify'
-import { describeTop, pick, score, splitTitle, type MatchCandidate } from '../match'
+import {
+  describeTop,
+  pick,
+  pickOtherVersion,
+  score,
+  splitTitle,
+  type MatchCandidate
+} from '../match'
 import type { AudioProvider, ProviderContext, ProviderResult } from './types'
 import { errorText, lastLine, type YoutubeProviderDeps } from './youtube'
 import { cancelled, runDownload } from './ytdlpDownload'
@@ -113,7 +120,14 @@ export async function findOnSoundcloud(
   track: SpotifyTrackMeta,
   signal?: AbortSignal
 ): Promise<
-  | { ok: true; picked: MatchCandidate | null; best: number | null; seen: number }
+  | {
+      ok: true
+      picked: MatchCandidate | null
+      best: number | null
+      seen: number
+      /** Set when the pick is another version of the song: seconds longer (+) or shorter (-). */
+      offset?: number
+    }
   | { ok: false; result: ProviderResult }
 > {
   const seen = new Map<string, MatchCandidate>()
@@ -129,6 +143,18 @@ export async function findOnSoundcloud(
     }
     const picked = pick(track, found.candidates, deps.strictness())
     if (picked) return { ok: true, picked, best, seen: seen.size }
+  }
+  if (deps.strictness() === 'normal') {
+    const other = pickOtherVersion(track, [...seen.values()])
+    if (other) {
+      deps.log?.('info', 'took another version on SoundCloud', {
+        track: `${track.artists[0] ?? '?'} - ${track.title}`,
+        title: other.c.title,
+        channel: other.c.channel,
+        offset: other.offset
+      })
+      return { ok: true, picked: other.c, best, seen: seen.size, offset: other.offset }
+    }
   }
   deps.log?.('info', 'no match on SoundCloud', {
     track: `${track.artists[0] ?? '?'} - ${track.title}`,
@@ -159,9 +185,13 @@ function semaphore(limit: number): <T>(task: () => Promise<T>) => Promise<T> {
 export function createSoundcloudProvider(deps: SoundcloudProviderDeps): AudioProvider {
   const searchSlot = semaphore(SEARCH_LIMIT)
   // The picked track page per Spotify track, so a retry after a failed download does not search again.
-  const picked = new Map<string, string>()
+  const picked = new Map<string, { url: string; offset?: number }>()
 
-  async function download(ctx: ProviderContext, url: string): Promise<ProviderResult> {
+  async function download(
+    ctx: ProviderContext,
+    url: string,
+    offset?: number
+  ): Promise<ProviderResult> {
     ctx.onPhase('downloading')
     const args = [
       '-f',
@@ -176,10 +206,11 @@ export function createSoundcloudProvider(deps: SoundcloudProviderDeps): AudioPro
       '--',
       url
     ]
-    return runDownload(deps.spawn as (args: string[]) => ChildProcess, args, ctx, {
+    const result = await runDownload(deps.spawn as (args: string[]) => ChildProcess, args, ctx, {
       classify: classifySoundcloud,
       onNoMatch: () => picked.delete(ctx.track.id)
     })
+    return result.ok && offset !== undefined ? { ...result, offset } : result
   }
 
   return {
@@ -188,16 +219,16 @@ export function createSoundcloudProvider(deps: SoundcloudProviderDeps): AudioPro
     async fetch(ctx: ProviderContext): Promise<ProviderResult> {
       if (ctx.signal.aborted) return cancelled()
       // state.match belongs to the YouTube provider (a video id), so it is never read here.
-      let url = picked.get(ctx.track.id)
-      if (!url) {
+      let choice = picked.get(ctx.track.id)
+      if (!choice) {
         ctx.onPhase('searching')
         const found = await searchSlot(() => findOnSoundcloud(deps, ctx.track, ctx.signal))
         if (!found.ok) return found.result
         if (!found.picked) return { ok: false, kind: 'no-match' }
-        url = found.picked.id
-        picked.set(ctx.track.id, url)
+        choice = { url: found.picked.id, offset: found.offset }
+        picked.set(ctx.track.id, choice)
       }
-      return download(ctx, url)
+      return download(ctx, choice.url, choice.offset)
     }
   }
 }

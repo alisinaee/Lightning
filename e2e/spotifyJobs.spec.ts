@@ -631,3 +631,65 @@ test('a no-match on YouTube falls through to SoundCloud, which is recorded as th
   expect(by(1)).toMatchObject({ s: 'done', p: 'youtube' })
   expect(by(2).s).toBe('no-match')
 })
+
+test('another version is checked against its own length and the track says how far off it is', async () => {
+  // Spotify says 23 s; the source is the 3 s version, 20 s shorter.
+  const tracks = makeTracks(2, 'V').map((t) => ({ ...t, durationMs: 23_000 }))
+  const f = fake(async (ctx) => {
+    const result = await okFile(ctx)
+    return ctx.track.title === 'Song 0' && result.ok ? { ...result, offset: -20 } : result
+  })
+  const h = await harness('version', f)
+  await h.manager.load()
+  const { jobId } = await h.manager.start(collection('album', 'Versions', tracks), 'all')
+  await waitFor(() => job(h, jobId).status === 'completed')
+  const states = h.manager.watch(jobId)!.states
+  // With the offset the 3 s file fits; without it, 20 s off is rejected.
+  expect(states[0].s).toBe('done')
+  expect(states[0].alt).toBe(-20)
+  expect(states[1].s).not.toBe('done')
+  expect(states[1].alt).toBeUndefined()
+})
+
+test("the user's own link: only that link is downloaded, kept across retries, and replaces a finished file", async () => {
+  const links: Array<string | undefined> = []
+  const f = fake(async (ctx) => {
+    links.push(ctx.state.src)
+    if (!ctx.state.src && ctx.track.title === 'Song 1') return { ok: false, kind: 'no-match' }
+    const result = await okFile(ctx)
+    return result.ok && ctx.state.src ? { ...result, own: true, match: undefined } : result
+  })
+  const other = fake(async () => ({ ok: false, kind: 'no-match' }), 'soundcloud')
+  const h = await harness('own-link', f, { more: [other.provider] })
+  await h.manager.load()
+  const { jobId } = await h.manager.start(
+    collection('album', 'Own Links', makeTracks(2, 'L')),
+    'all'
+  )
+  await waitFor(() => job(h, jobId).status === 'completed')
+  expect(job(h, jobId).counts['no-match']).toBe(1)
+  const soundcloudCalls = other.calls.length
+
+  const link = 'https://soundcloud.com/someone/song-1'
+  expect(await h.manager.setSource(jobId, 1, link)).toBe(true)
+  await waitFor(() => job(h, jobId).status === 'completed')
+  const state = h.manager.watch(jobId)!.states[1]
+  expect(state.s).toBe('done')
+  expect(state.src).toBe(link)
+  expect(links.at(-1)).toBe(link)
+  // The own link goes through the yt-dlp downloader alone.
+  expect(other.calls.length).toBe(soundcloudCalls)
+
+  // A finished track given a link is downloaded again under the same name, with no "(2)" copy.
+  const before = await filesIn(job(h, jobId).dir)
+  expect(await h.manager.setSource(jobId, 0, 'https://www.youtube.com/watch?v=abcdefghijk')).toBe(
+    true
+  )
+  await waitFor(
+    () =>
+      job(h, jobId).status === 'completed' &&
+      h.manager.watch(jobId)!.states[0].src !== undefined &&
+      h.manager.watch(jobId)!.states[0].s === 'done'
+  )
+  expect(await filesIn(job(h, jobId).dir)).toEqual(before)
+})

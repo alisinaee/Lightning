@@ -26,6 +26,15 @@ export interface SpotifyWatched {
   position: Map<number, number>
 }
 
+export interface SpotifyLinkTarget {
+  jobId: string
+  index: number
+  title: string
+  artists: string
+  /** The link the track already has, if any. */
+  current?: string
+}
+
 interface SpotifyStore {
   status: SpotifyStatus | null
   summaries: Record<string, SpotifyJobSummary>
@@ -43,6 +52,8 @@ interface SpotifyStore {
   selected: Set<string>
   options: SpotifyOptions | null
   addDialog: { open: boolean; url?: string; preselect?: string[] }
+  /** The track the "Use my own link" dialog is open for. */
+  linkTarget: SpotifyLinkTarget | null
   optionsOpen: boolean
 
   refreshStatus: () => Promise<void>
@@ -62,6 +73,8 @@ interface SpotifyStore {
   /** `preselect`: Spotify track ids the dialog ticks (and only those) once it has read the link. */
   openAdd: (url?: string, preselect?: string[]) => void
   closeAdd: () => void
+  setLinkTarget: (target: SpotifyLinkTarget | null) => void
+  setSource: (jobId: string, index: number, url: string | null) => Promise<boolean>
   setOptionsOpen: (open: boolean) => void
 
   pause: (jobIds: string[]) => Promise<void>
@@ -94,6 +107,7 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
   selected: new Set(),
   options: null,
   addDialog: { open: false },
+  linkTarget: null,
   optionsOpen: false,
 
   refreshStatus: async () => {
@@ -175,6 +189,8 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
   openAdd: (url, preselect) =>
     set({ addDialog: { open: true, url, ...(preselect?.length ? { preselect } : {}) } }),
   closeAdd: () => set({ addDialog: { open: false } }),
+  setLinkTarget: (linkTarget) => set({ linkTarget }),
+  setSource: (jobId, index, url) => window.lightning.spotifySetSource(jobId, index, url),
   setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
 
   pause: (jobIds) => window.lightning.spotifyPause(jobIds),

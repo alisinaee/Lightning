@@ -80,6 +80,28 @@ function ids(value: unknown): string[] {
   return value
 }
 
+/** A web link yt-dlp can be given for one track: http(s), a host, no spaces, not a local address. */
+export function isOwnSourceUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2000) return false
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    return false
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false
+  const host = url.hostname.toLowerCase()
+  if (
+    !host.includes('.') ||
+    host === 'localhost' ||
+    /^[\d.]+$/.test(host) ||
+    host.startsWith('[')
+  ) {
+    return false
+  }
+  return true
+}
+
 function indexes(value: unknown): number[] {
   if (
     !Array.isArray(value) ||
@@ -485,6 +507,12 @@ export async function registerSpotifyHandlers(
     if (rule !== undefined && !SPOTIFY_QUALITY_RULES.includes(rule))
       throw new Error('Invalid quality.')
     jobs.retry(jobId, retryIndexes === undefined ? undefined : indexes(retryIndexes), rule)
+  })
+  handle('spotifySetSource', async (_event, jobId, index, url) => {
+    if (!isId(jobId)) throw new Error('Invalid job.')
+    if (!Number.isInteger(index) || index < 0) throw new Error('Invalid track.')
+    if (url !== null && !isOwnSourceUrl(url)) throw new Error('Invalid link.')
+    return jobs.setSource(jobId, index, url === null ? null : url.trim())
   })
   handle('spotifyRemove', async (_event, jobIds, removeOptions) => {
     const list = ids(jobIds)

@@ -112,9 +112,22 @@ const RESET_KEYS = [
   'fake',
   'note',
   'rule',
-  'p'
+  'p',
+  'matchOffset',
+  'alt'
 ] as const
-const DUP_KEYS = ['err', 'file', 'q', 'lossless', 'bits', 'rate', 'fake', 'note', 'p'] as const
+const DUP_KEYS = [
+  'err',
+  'file',
+  'q',
+  'lossless',
+  'bits',
+  'rate',
+  'fake',
+  'note',
+  'p',
+  'alt'
+] as const
 
 type AbortReason = 'hold' | 'pause' | 'cancel' | 'remove' | 'suspend'
 type Outcome = 'requeue' | 'done' | 'net-fail' | 'other'
@@ -148,6 +161,8 @@ interface Candidate {
   info: AudioInfo
   provider: SpotifyProviderId
   match?: string
+  /** Another version of the song: seconds longer (+) or shorter (-). */
+  offset?: number
 }
 
 interface Job {
@@ -686,6 +701,24 @@ export class SpotifyJobManager {
     }
   }
 
+  /**
+   * Gives one track a link of the user's own (or takes it away with null) and downloads it again.
+   * A finished track is replaced.
+   */
+  async setSource(jobId: string, index: number, url: string | null): Promise<boolean> {
+    const job = this.jobs.get(jobId)
+    const state = job?.states.find((s) => s.i === index)
+    if (!job || !state || IN_FLIGHT.has(state.s)) return false
+    // The file it replaces goes, so the new one takes its name.
+    if (state.s === 'done' && state.file && state.dupOf === undefined) {
+      await unlink(join(job.summary.dir, state.file)).catch(() => {})
+    }
+    if (url) state.src = url
+    else delete state.src
+    this.retry(jobId, [index])
+    return true
+  }
+
   /** `rule` applies to the retried tracks alone: 'fastest' is "download these lossy". */
   retry(jobId: string, indexes?: number[], rule?: SpotifyQualityRule): void {
     const job = this.jobs.get(jobId)
@@ -1075,7 +1108,8 @@ export class SpotifyJobManager {
         return (await this.commit(worker, known, tmpDir, { kind: 'copy' })) ? 'done' : 'requeue'
       }
 
-      const rule = state.rule ?? this.formatOf(job).qualityRule
+      // A link the user gave the track is downloaded as it is: any quality, any length.
+      const rule = state.src ? 'fastest' : (state.rule ?? this.formatOf(job).qualityRule)
       const results: Array<'nomatch' | 'transient' | 'fatal' | 'failed' | 'lossy'> = []
       let lastMessage = ''
       let unavailable = false
@@ -1087,13 +1121,17 @@ export class SpotifyJobManager {
       const finish = async (c: Candidate): Promise<Outcome> => {
         state.p = c.provider
         if (c.match) state.match = c.match
+        if (c.offset) state.alt = c.offset
+        else delete state.alt
         this.applyInfo(state, c.info)
         return (await this.commit(worker, c.file, tmpDir, { kind: 'download', info: c.info }))
           ? 'done'
           : 'requeue'
       }
 
-      providers: for (const slot of opts.providerOrder) {
+      // The user's own link goes through the yt-dlp downloader (the YouTube source) alone.
+      const order = state.src ? [{ id: 'youtube' as const, enabled: true }] : opts.providerOrder
+      providers: for (const slot of order) {
         if (!slot.enabled || this.disabled.has(slot.id)) continue
         // "Lossless only" never asks a source that cannot give lossless (YouTube, SoundCloud).
         if (rule === 'lossless-only' && !isLosslessCapable(slot.id)) continue
@@ -1117,7 +1155,9 @@ export class SpotifyJobManager {
             // Up to 15 s: an official video on the artist's own channel may start with an intro.
             const tolerance =
               provider.id === 'youtube' || provider.id === 'soundcloud' ? 15000 : 3000
-            const verdict = await verifyAudio(result.file, ffmpeg, meta.durationMs, tolerance)
+            // Another version is checked against its own length; the user's link is not checked.
+            const expected = result.own ? 0 : meta.durationMs + (result.offset ?? 0) * 1000
+            const verdict = await verifyAudio(result.file, ffmpeg, expected, tolerance)
             if (signal.aborted) return 'requeue'
             if (!verdict.ok) {
               this.deps.log?.('file rejected', {
@@ -1135,7 +1175,8 @@ export class SpotifyJobManager {
               file: result.file,
               info: verdict.info,
               provider: provider.id,
-              match: result.match
+              match: result.match,
+              offset: result.offset
             }
             if (rule === 'lossless-only' && !verdict.info.lossless) {
               this.deps.log?.('file is not lossless', {

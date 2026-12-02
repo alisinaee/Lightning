@@ -19,7 +19,15 @@ export interface ProviderContext {
 }
 
 export type ProviderResult =
-  | { ok: true; file: string; match?: string }
+  | {
+      ok: true
+      file: string
+      match?: string
+      /** The source is another version of the song: seconds longer (+) or shorter (-). */
+      offset?: number
+      /** The file came from the link the user gave the track (state.src). */
+      own?: boolean
+    }
   | { ok: false; kind: 'no-match' | 'unavailable' }
   | { ok: false; kind: 'transient'; message: string }
   | { ok: false; kind: 'hold'; hold: SpotifyHold; message: string }

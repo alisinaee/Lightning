@@ -136,6 +136,7 @@ export const IpcChannels = {
   spotifyResume: 'spotify:resume',
   spotifyCancel: 'spotify:cancel',
   spotifyRetry: 'spotify:retry',
+  spotifySetSource: 'spotify:set-source',
   spotifyRemove: 'spotify:remove',
   spotifyReveal: 'spotify:reveal',
   spotifyOpen: 'spotify:open',

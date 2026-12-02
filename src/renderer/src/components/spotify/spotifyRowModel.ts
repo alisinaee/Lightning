@@ -105,7 +105,20 @@ export function describeSpotifyTrack(state: SpotifyTrackState): RowInfo {
   })()
   const errorText = state.err ? t(state.err) : undefined
   // A finished track says why it is not in the format asked for (a lossy source kept as it is).
-  const noteText = done && state.note ? t(state.note) : undefined
+  const versionText =
+    done && state.alt
+      ? state.alt > 0
+        ? t('A version {seconds} s longer than on Spotify', { seconds: state.alt })
+        : t('A version {seconds} s shorter than on Spotify', { seconds: -state.alt })
+      : undefined
+  const noteText =
+    state.s === 'no-match'
+      ? t('Not found on YouTube or SoundCloud. Use your own link from the menu.')
+      : done
+        ? [state.src ? t('From your link') : undefined, versionText, state.note && t(state.note)]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        : undefined
   return {
     status: statusKey,
     label,

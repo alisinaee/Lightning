@@ -284,5 +284,21 @@ export default {
   'The tool could not be started': 'ابزار اجرا نشد',
   'The tool did not write an audio file': 'ابزار فایل صوتی ننوشت',
   'The tool took longer than 10 minutes': 'ابزار بیش از ۱۰ دقیقه طول کشید',
-  '{count} files indexed': { other: '{count} فایل فهرست شد' }
+  '{count} files indexed': { other: '{count} فایل فهرست شد' },
+  'This track is downloading. Try again when it stops.':
+    'این آهنگ در حال دانلود است. وقتی تمام شد دوباره امتحان کنید.',
+  'Use my own link': 'استفاده از لینک خودم',
+  'Paste a YouTube or SoundCloud link for {track}. Lightning downloads it as this track, with its name, cover and tags.':
+    'لینک یوتیوب یا ساندکلاد را برای {track} بچسبانید. Lightning آن را با نام، کاور و برچسب‌های همین آهنگ دانلود می‌کند.',
+  'Search YouTube': 'جستجو در یوتیوب',
+  'Search SoundCloud': 'جستجو در ساندکلاد',
+  'Search again instead': 'به‌جایش دوباره جستجو کن',
+  'Download from this link': 'دانلود از این لینک',
+  'Use my own link…': 'استفاده از لینک خودم…',
+  'Change my link…': 'تغییر لینک من…',
+  'A version {seconds} s longer than on Spotify': 'نسخه‌ای {seconds} ثانیه بلندتر از اسپاتیفای',
+  'A version {seconds} s shorter than on Spotify': 'نسخه‌ای {seconds} ثانیه کوتاه‌تر از اسپاتیفای',
+  'Not found on YouTube or SoundCloud. Use your own link from the menu.':
+    'در یوتیوب و ساندکلاد پیدا نشد. از منو لینک خودتان را بدهید.',
+  'From your link': 'از لینک شما'
 } satisfies Dict

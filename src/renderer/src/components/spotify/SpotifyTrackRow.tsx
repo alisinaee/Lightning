@@ -5,7 +5,8 @@ import {
   DownloadSimple as ArrowDown,
   FolderOpen,
   ArrowClockwise as RotateCw,
-  ArrowSquareOut as ExternalLink
+  ArrowSquareOut as ExternalLink,
+  LinkSimple
 } from '@phosphor-icons/react'
 import { canonicalSpotifyUrl, type SpotifyTrackMeta, type SpotifyTrackState } from '@shared/spotify'
 import { RowActionsMenu, RowContextMenu, type RowAction } from '../downloads/rowMenu'
@@ -43,6 +44,7 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
   tabIndex: number
 }): React.JSX.Element {
   const retry = useSpotifyStore((store) => store.retry)
+  const setLinkTarget = useSpotifyStore((store) => store.setLinkTarget)
   const columns = useSpotifyColumns()
   // A duplicate says where its earlier copy is, in the Status cell's note under the word.
   const base = describeSpotifyTrack(state)
@@ -69,9 +71,15 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
         icon: ExternalLink,
         run: () => void window.lightning.spotifyOpen(jobId, state.i)
       }
-    : failed
-      ? { label: t('Try again'), icon: RotateCw, run: () => void retry(jobId, [state.i]) }
-      : null
+    : state.s === 'no-match'
+      ? {
+          label: t('Use my own link…'),
+          icon: LinkSimple,
+          run: () => setLinkTarget({ jobId, index: state.i, title, artists })
+        }
+      : failed
+        ? { label: t('Try again'), icon: RotateCw, run: () => void retry(jobId, [state.i]) }
+        : null
 
   const actions: RowAction[] = [
     ...(done
@@ -100,6 +108,19 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
           }
         ]
       : []),
+    {
+      id: 'own-link',
+      label: state.src ? t('Change my link…') : t('Use my own link…'),
+      icon: LinkSimple,
+      run: () =>
+        setLinkTarget({
+          jobId,
+          index: state.i,
+          title,
+          artists,
+          ...(state.src ? { current: state.src } : {})
+        })
+    },
     ...(noLossless
       ? [
           {
@@ -167,7 +188,13 @@ export const SpotifyTrackRow = memo(function SpotifyTrackRow({
           </div>
         </div>
       </div>
-      <SizeCell received={info.received} total={info.total} running={info.bar} done={done} />
+      {!done && !info.bar && !info.received ? (
+        <div role="cell" className={cn(cellClass, 'justify-end text-muted-foreground')}>
+          –
+        </div>
+      ) : (
+        <SizeCell received={info.received} total={info.total} running={info.bar} done={done} />
+      )}
       <StatusCell info={info} />
       <SpeedCell speed={info.speed} />
       {columns.eta && <EtaCell seconds={null} />}

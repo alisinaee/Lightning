@@ -118,6 +118,13 @@ export interface SpotifyTrackState {
   tries?: number
   /** The chosen YouTube video id, cached for retries. */
   match?: string
+  /** The cached match is another version of the song: seconds longer (+) or shorter (-). */
+  matchOffset?: number
+  /** The finished file is another version of the song: seconds longer (+) or shorter (-). */
+  alt?: number
+  /** A link the user gave this track (YouTube, SoundCloud or any page yt-dlp reads): used instead
+   * of searching. Kept across retries. */
+  src?: string
   /** Index of the same track earlier in this collection. */
   dupOf?: number
 }

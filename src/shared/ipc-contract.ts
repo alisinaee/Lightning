@@ -298,6 +298,11 @@ export interface IpcContract {
     args: [jobId: string, indexes?: number[], rule?: SpotifyQualityRule]
     result: void
   }
+  /** Gives one track a link of the user's own (null takes it away) and downloads it again. */
+  spotifySetSource: {
+    args: [jobId: string, index: number, url: string | null]
+    result: boolean
+  }
   spotifyRemove: { args: [jobIds: string[], options: { trashFiles: boolean }]; result: void }
   spotifyReveal: { args: [jobId: string, index?: number]; result: boolean }
   spotifyOpen: { args: [jobId: string, index: number]; result: boolean }

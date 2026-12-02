@@ -12,6 +12,7 @@ import { SpotifyOptionsSheet } from '../components/spotify/SpotifyOptionsSheet'
 import { SpotifyGroupRow } from '../components/spotify/SpotifyGroupRow'
 import { SpotifyTrackRow } from '../components/spotify/SpotifyTrackRow'
 import { SpotifyHoldBanner } from '../components/spotify/SpotifyHoldBanner'
+import { SpotifyLinkDialog } from '../components/spotify/SpotifyLinkDialog'
 import { SpotifyIcon } from '../components/spotify/SpotifyIcon'
 import { VirtualRows } from '../components/spotify/VirtualRows'
 import { SpotifyColumnsContext, spotifyColumnsFor } from '../components/spotify/spotifyRowModel'
@@ -332,6 +333,7 @@ export function SpotifyScreen({
         )}
 
         {hold && <SpotifyHoldBanner hold={hold} onOpenSettings={onOpenSettings} />}
+        <SpotifyLinkDialog />
 
         {all.length > 0 && (
           <div

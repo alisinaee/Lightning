@@ -127,6 +127,8 @@ const lightningApi = {
   spotifyCancel: (jobIds: string[]) => invoke('spotifyCancel', jobIds),
   spotifyRetry: (jobId: string, indexes?: number[], rule?: SpotifyQualityRule) =>
     invoke('spotifyRetry', jobId, indexes, rule),
+  spotifySetSource: (jobId: string, index: number, url: string | null) =>
+    invoke('spotifySetSource', jobId, index, url),
   spotifyRemove: (jobIds: string[], options: { trashFiles: boolean }) =>
     invoke('spotifyRemove', jobIds, options),
   spotifyReveal: (jobId: string, index?: number) => invoke('spotifyReveal', jobId, index),

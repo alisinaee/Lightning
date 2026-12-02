@@ -273,20 +273,24 @@ function compute(track: SpotifyTrackMeta, c: MatchCandidate): Scored {
     // channel when the whole title is there.
     if (delta > 8 && !(delta <= 15 && named && recall === 1)) rejected = true
     // The intro case earns 12: alone with the full title and the artist's channel it passes (62).
-    else points += delta <= 2 ? 30 : delta <= 5 ? 20 : delta <= 8 ? 8 : 12
+    // 5 to 8 s off is a different master or a fade, common in re-uploads: also 12.
+    else points += delta <= 2 ? 30 : delta <= 5 ? 20 : 12
   }
 
   points += Math.round(recall * 30)
   if (leftover > LEFTOVER_LIMIT) points -= 5
 
   // The artist on the channel (the main artist also on a Topic channel) is worth 20; an artist
-  // only named in the title is worth 10.
+  // only named in the title is worth 10, or 18 when the title is exactly artist and song.
   const [main, ...others] = track.artists.map((a) => normalize(a)).filter(Boolean)
   const channelText = normalize(channelName(c))
   const haystack = normalize(`${channelName(c)} ${c.title}`)
   if ((main && containsPhrase(channelText, main)) || isArtistChannel(track, c)) points += 20
   else if ([main, ...others].some((artist) => artist && containsPhrase(haystack, artist))) {
-    points += 10
+    // Exactly "Artist - Title" and nothing else, uploaded by someone else ("Farshad-Azat Mikham"
+    // by a fan): nearly as good as the artist's channel (18, so the channel still wins a tie).
+    // Without the artist an exact title is anyone's, so that earns nothing extra.
+    points += recall === 1 && leftover === 0 ? 18 : 10
   }
 
   if (isTopic(c) || c.fromSongs) points += 10
@@ -341,6 +345,66 @@ export function describeTop(
       return `"${c.title}" | ${c.channel ?? '?'} | ${delta}${s.rejected ? ' rejected' : ''} | ${s.points}`
     })
     .join(' ; ')
+}
+
+/** Words of an upload that is not the song itself, or not this take of it. */
+const OTHER_TAKE = ['teaser', 'snippet', 'preview', 'trailer', 'mix', 'edit', 'rework', 'version']
+
+/** How far a version may be from Spotify's length and still be taken as the same song (seconds). */
+export function versionLimit(track: SpotifyTrackMeta): number {
+  return Math.max(40, (track.durationMs / 1000) * 0.25)
+}
+
+/**
+ * When no candidate passes: the same song in a version of another length (Spotify's radio edit
+ * where only the full track is uploaded, or the other way round). Only on the artist's own channel
+ * (or a Topic channel or with the main artist in the title), with the whole title and at most one
+ * other word, no remix/live/cover word, and within `versionLimit`. The closest length wins.
+ * Returns the candidate and how many seconds longer (+) or shorter (-) it is.
+ */
+export function pickOtherVersion(
+  track: SpotifyTrackMeta,
+  candidates: MatchCandidate[]
+): { c: MatchCandidate; offset: number } | null {
+  const wanted = track.durationMs / 1000
+  if (!(wanted > 0)) return null
+  const limit = versionLimit(track)
+  const trackText = normalize(track.title)
+  const main = normalize(track.artists[0] ?? '')
+  let best: { c: MatchCandidate; offset: number; artistChannel: boolean } | null = null
+  for (const c of candidates) {
+    if (c.duration === undefined) continue
+    const offset = c.duration - wanted
+    if (Math.abs(offset) <= 8 || Math.abs(offset) > limit) continue
+    const { recall, leftover } = titleFit(track, c.title)
+    const artistChannel = isArtistChannel(track, c)
+    // The artist's own upload often repeats the title in Persian or Arabic script.
+    if (recall < 1 || leftover > (artistChannel ? LEFTOVER_LIMIT : 1)) continue
+    const text = normalize(c.title)
+    if (KEYWORDS.some((k) => containsPhrase(text, k) && !containsPhrase(trackText, k))) continue
+    if (OTHER_TAKE.some((w) => containsPhrase(text, w) && !containsPhrase(trackText, w))) continue
+    // A bracketed part that is more than "Official Video" or a featured artist names another take.
+    const artistTokens = new Set(track.artists.flatMap((artist) => tokenList(artist)))
+    const ownExtras = new Set(splitTitle(track.title).extras.flatMap((e) => tokenList(e)))
+    const otherTake = splitTitle(c.title).extras.some((extra) =>
+      tokenList(extra).some(
+        (token) => !NOISE.has(token) && !artistTokens.has(token) && !ownExtras.has(token)
+      )
+    )
+    if (otherTake) continue
+    const own =
+      artistChannel ||
+      (isTopic(c) && main !== '' && containsPhrase(normalize(channelName(c)), main)) ||
+      (main !== '' && containsPhrase(text, main))
+    if (!own) continue
+    // The artist's own upload first, then the closest length.
+    const better =
+      !best ||
+      (artistChannel && !best.artistChannel) ||
+      (artistChannel === best.artistChannel && Math.abs(offset) < Math.abs(best.offset))
+    if (better) best = { c, offset: Math.round(offset), artistChannel }
+  }
+  return best ? { c: best.c, offset: best.offset } : null
 }
 
 /**

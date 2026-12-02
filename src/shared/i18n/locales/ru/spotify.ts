@@ -301,5 +301,21 @@ export default {
     few: 'Проиндексировано {count} файла',
     many: 'Проиндексировано {count} файлов',
     other: 'Проиндексировано {count} файла'
-  }
+  },
+  'This track is downloading. Try again when it stops.':
+    'Этот трек сейчас скачивается. Попробуйте, когда он закончится.',
+  'Use my own link': 'Своя ссылка',
+  'Paste a YouTube or SoundCloud link for {track}. Lightning downloads it as this track, with its name, cover and tags.':
+    'Вставьте ссылку YouTube или SoundCloud для {track}. Lightning скачает её как этот трек, с его названием, обложкой и тегами.',
+  'Search YouTube': 'Искать на YouTube',
+  'Search SoundCloud': 'Искать на SoundCloud',
+  'Search again instead': 'Лучше искать снова',
+  'Download from this link': 'Скачать по этой ссылке',
+  'Use my own link…': 'Своя ссылка…',
+  'Change my link…': 'Изменить ссылку…',
+  'A version {seconds} s longer than on Spotify': 'Версия на {seconds} с длиннее, чем на Spotify',
+  'A version {seconds} s shorter than on Spotify': 'Версия на {seconds} с короче, чем на Spotify',
+  'Not found on YouTube or SoundCloud. Use your own link from the menu.':
+    'Не найдено на YouTube и SoundCloud. Дайте свою ссылку через меню.',
+  'From your link': 'По вашей ссылке'
 } satisfies Dict

@@ -140,7 +140,12 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
     })
   }
 
-  async function download(ctx: ProviderContext, id: string): Promise<ProviderResult> {
+  /** `id` is a YouTube video id, or with `own` the whole link the user gave (any site yt-dlp reads). */
+  async function download(
+    ctx: ProviderContext,
+    id: string,
+    extra: { offset?: number; own?: boolean } = {}
+  ): Promise<ProviderResult> {
     ctx.onPhase('downloading')
     // 141 is 256 kb/s AAC, offered to YouTube Music Premium sign-ins only; 140 is 128 kb/s.
     const format = ctx.container === 'm4a' ? '141/140/bestaudio[ext=m4a]' : '251/250/bestaudio'
@@ -155,17 +160,22 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
       join(ctx.tmpDir, 'a.%(ext)s'),
       ...(await deps.baseArgs()),
       '--',
-      `https://www.youtube.com/watch?v=${id}`
+      extra.own ? id : `https://www.youtube.com/watch?v=${id}`
     ]
+    if (extra.own) args[1] = `${format}/bestaudio/best`
 
-    return runDownload(deps.spawn, args, ctx, {
+    const result = await runDownload(deps.spawn, args, ctx, {
       classify,
-      match: id,
+      match: extra.own ? undefined : id,
       // A video that is gone must not keep its cached match.
       onNoMatch: () => {
         ctx.state.match = undefined
+        ctx.state.matchOffset = undefined
       }
     })
+    if (result.ok && extra.offset !== undefined) return { ...result, offset: extra.offset }
+    if (result.ok && extra.own) return { ...result, own: true }
+    return result
   }
 
   return {
@@ -174,15 +184,21 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
     async fetch(ctx: ProviderContext): Promise<ProviderResult> {
       if (ctx.signal.aborted) return cancelled()
 
+      if (ctx.state.src) return download(ctx, ctx.state.src, { own: true })
+
       let match = ctx.state.match
+      let offset = match ? ctx.state.matchOffset : undefined
       if (!match) {
         ctx.onPhase('searching')
         const found = await search(ctx.track, ctx.signal)
         if (!found.ok) return found.result
         if (!found.picked) return { ok: false, kind: 'no-match' }
         match = found.picked.id
+        offset = found.offset
+        if (offset === undefined) delete ctx.state.matchOffset
+        else ctx.state.matchOffset = offset
       }
-      return download(ctx, match)
+      return download(ctx, match, { offset })
     }
   }
 }

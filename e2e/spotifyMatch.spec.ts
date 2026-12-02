@@ -5,6 +5,7 @@ import {
   isArtistChannel,
   normalize,
   pick,
+  pickOtherVersion,
   queries,
   score,
   splitTitle,
@@ -52,13 +53,13 @@ test.describe('Spotify matching', () => {
     test('7 s off gets the low duration points: accepted normal, rejected strict', () => {
       const t = track()
       const c = cand({ duration: 207 })
-      expect(score(t, c)).toBe(68)
+      expect(score(t, c)).toBe(72)
       expect(pick(t, [c], 'normal')).toBe(c)
       expect(pick(t, [c], 'strict')).toBeNull()
     })
 
     test('8 s off is still allowed', () => {
-      expect(score(track(), cand({ duration: 208 }))).toBe(68)
+      expect(score(track(), cand({ duration: 208 }))).toBe(72)
     })
 
     test('9 s off is rejected, even as the only candidate', () => {
@@ -179,7 +180,8 @@ test.describe('Spotify matching', () => {
     test('a three-artist track scores a second artist in the channel', () => {
       const t = track({ artists: ['Main Artist', 'Feat One', 'Feat Two'] })
       const c = cand({ channel: 'Feat One - Topic' })
-      expect(score(t, c)).toBe(80)
+      // Exactly the title, a featured artist named: 18 for the artist.
+      expect(score(t, c)).toBe(88)
     })
 
     test('a three-artist track scores the main artist in the channel', () => {
@@ -256,8 +258,9 @@ test.describe('Spotify matching', () => {
         fromSongs: false
       })
       const lyrics = { ...plain, title: 'The Weeknd - Blinding Lights (Lyrics)' }
-      expect(score(track(), plain)).toBe(70)
-      expect(score(track(), lyrics)).toBe(60)
+      // "The Weeknd - Blinding Lights" is exactly artist and title: 18 for the artist.
+      expect(score(track(), plain)).toBe(78)
+      expect(score(track(), lyrics)).toBe(68)
       expect(pick(track(), [lyrics], 'normal')).toBe(lyrics)
     })
 
@@ -560,4 +563,60 @@ test('an official upload with a 9 s intro on the artist channel is taken', () =>
     fromSongs: false
   })
   expect(pick(spotify, [official], 'normal')?.title).toBe(official.title)
+})
+
+test.describe('the Papapa playlist no-matches', () => {
+  const v = (id: string, title: string, channel: string, duration: number): MatchCandidate => ({
+    id,
+    title,
+    channel,
+    duration,
+    fromSongs: false,
+    fromIsrc: false
+  })
+
+  test('Azat Mikham: a fan upload titled exactly "Farshad-Azat Mikham", 6 s off, passes', () => {
+    const t = track({ title: 'Azat Mikham', artists: ['Farshad'], durationMs: 239_348 })
+    const fan = v('sc1', 'Farshad-Azat Mikham', 'Arsa.rap', 245)
+    // 30 title + 12 for 6 s + 18 for "artist - title" exactly.
+    expect(score(t, fan)).toBe(60)
+    expect(pick(t, [fan], 'normal')).toBe(fan)
+    expect(pick(t, [fan], 'strict')).toBeNull()
+  })
+
+  test('the same title by someone else is not lifted: AIRIE\'s "What Do You Say"', () => {
+    const t = track({ title: 'What Do You Say', artists: ['BOGA'], durationMs: 262_990 })
+    expect(pick(t, [v('sc2', 'What Do You Say', 'AIRIE', 271)], 'normal')).toBeNull()
+  })
+
+  const tekrar = track({ title: 'Tekrar', artists: ['Sadegh', 'Ali Owj'], durationMs: 160_066 })
+  const official = v('o', 'Ali Owj - Tekrar | OFFICIAL TRACK  علی اوج - تکرار', 'Ali Owj', 193)
+  const fanUpload = v('f', 'Sadegh ft Owj - Tekrar', 'Honar Had Nadare', 193)
+
+  test('Tekrar: only the 3:13 full version exists, so it is taken as another version', () => {
+    expect(pick(tekrar, [official, fanUpload], 'normal')).toBeNull()
+    const other = pickOtherVersion(tekrar, [fanUpload, official])
+    expect(other?.c).toBe(official) // the artist's own upload first
+    expect(other?.offset).toBe(33)
+  })
+
+  test('another version needs the artist, the whole title and no remix, edit or teaser', () => {
+    expect(pickOtherVersion(tekrar, [v('x', 'Tekrar', 'Someone Else', 193)])).toBeNull()
+    expect(pickOtherVersion(tekrar, [v('r', 'Sadegh - Tekrar (Remix)', 'Sadegh', 193)])).toBeNull()
+    expect(pickOtherVersion(tekrar, [v('t', 'Sadegh - Tekrar Teaser', 'Sadegh', 120)])).toBeNull()
+    expect(
+      pickOtherVersion(tekrar, [v('m', "Sadegh - Tekrar (Book's Mix)", 'Sadegh', 193)])
+    ).toBeNull()
+  })
+
+  test('What Do You Say: the 5:49 video is 86 s longer, past the limit; the remix is refused', () => {
+    const t = track({ title: 'What Do You Say', artists: ['BOGA'], durationMs: 262_990 })
+    const video = v('v', 'BOGA - What Do You Say (Official Video)', 'BOGA', 349)
+    const remix = v('r', "BOGA - What Do You Say (Book's RIProdigy Mix)", 'BOGA', 225)
+    expect(pickOtherVersion(t, [video, remix])).toBeNull()
+  })
+
+  test('a length within 8 s is a normal match, never "another version"', () => {
+    expect(pickOtherVersion(tekrar, [v('n', 'Sadegh - Tekrar', 'Sadegh', 165)])).toBeNull()
+  })
 })
