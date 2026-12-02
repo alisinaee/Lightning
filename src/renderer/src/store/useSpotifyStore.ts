@@ -7,6 +7,8 @@ import {
   type SpotifyHold,
   type SpotifyJobSummary,
   type SpotifyOptions,
+  type SpotifySignIn,
+  type SpotifySignInEvent,
   type SpotifyStatus,
   type SpotifyTrackMeta,
   type SpotifyTrackPatch,
@@ -31,6 +33,10 @@ interface SpotifyStore {
   /** The one expanded job, with its tracks. */
   watched: SpotifyWatched | null
   hold: SpotifyHold | null
+  /** With the 'youtube-signin' hold: asking the browser, or the person must fix it. */
+  signIn: SpotifySignIn | null
+  /** Counts the fresh sign-ins that arrived: the add dialog tests its source again on each. */
+  signInArrivals: number
   filter: SpotifyJobFilter
   search: string
   selected: Set<string>
@@ -46,6 +52,7 @@ interface SpotifyStore {
   watch: (jobId: string | null) => Promise<void>
   applyPatch: (patch: SpotifyTrackPatch) => void
   setHold: (hold: SpotifyHold | null) => void
+  applySignIn: (event: SpotifySignInEvent) => void
   setFilter: (filter: SpotifyJobFilter) => void
   setSearch: (search: string) => void
   setSelected: (next: Set<string>) => void
@@ -77,6 +84,8 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
   order: [],
   watched: null,
   hold: null,
+  signIn: null,
+  signInArrivals: 0,
   filter: 'all',
   search: '',
   selected: new Set(),
@@ -86,7 +95,7 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
 
   refreshStatus: async () => {
     const status = await window.lightning.spotifyStatus()
-    set({ status, hold: status.hold })
+    set({ status, hold: status.hold, signIn: status.signIn ?? null })
   },
 
   loadJobs: async () => {
@@ -147,7 +156,12 @@ export const useSpotifyStore = create<SpotifyStore>((set, get) => ({
     set({ watched: { ...watched, states } })
   },
 
-  setHold: (hold) => set({ hold }),
+  setHold: (hold) => set(hold === 'youtube-signin' ? { hold } : { hold, signIn: null }),
+  applySignIn: (event) =>
+    set((store) => ({
+      signIn: event.signIn ?? store.signIn,
+      signInArrivals: store.signInArrivals + (event.arrived ? 1 : 0)
+    })),
   setFilter: (filter) => set({ filter, selected: new Set() }),
   setSearch: (search) => set({ search }),
   setSelected: (selected) => set({ selected }),

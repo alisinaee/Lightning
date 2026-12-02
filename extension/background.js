@@ -375,6 +375,16 @@ async function sendFreshYoutubeSignIn() {
   await callApp('/v1/cookies', { mode: share ? mode : 'none', cookies })
 }
 
+/** The "Get sign-in from browser" button in Lightning opens youtube.com; the page asks for this.
+ * Sent whatever the Video cookies setting says: the person asked for it. */
+async function sendSignInFromPage() {
+  const cookies = await cookiesFor(['https://www.youtube.com/'])
+  const signedIn = cookies.some((c) => c.name === 'SID' || c.name === '__Secure-3PSID')
+  if (!signedIn) return { signedIn: false }
+  const reply = await callApp('/v1/cookies', { mode: 'save', cookies })
+  return { signedIn: true, sent: reply.result === 'ok' }
+}
+
 api.alarms.create(REQUESTS_ALARM, { periodInMinutes: 0.5 })
 api.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === REQUESTS_ALARM) checkRequests()
@@ -866,6 +876,10 @@ api.runtime.onMessage.addListener((message, _sender, respond) => {
     sendVideoPage(page, message.title, page).then((result) =>
       respond({ result, message: result === 'ok' ? tr('v_sent') : problem(result) })
     )
+    return true
+  }
+  if (message?.type === 'youtube-sign-in') {
+    sendSignInFromPage().then(respond, () => respond({ signedIn: false }))
     return true
   }
   if (message?.type === 'youtube-batch') {

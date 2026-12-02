@@ -116,6 +116,8 @@ export const IpcChannels = {
   youtubeChooseFolder: 'youtube:choose-folder',
   youtubeChooseCookies: 'youtube:choose-cookies',
   youtubeBrowsers: 'youtube:browsers',
+  youtubeGetBrowserSignIn: 'youtube:get-browser-sign-in',
+  youtubeSignInArrived: 'youtube:sign-in-arrived',
   openFullDiskAccess: 'app:open-full-disk-access',
   permissionStatus: 'app:permission-status',
   guidePermission: 'app:guide-permission',
@@ -149,5 +151,6 @@ export const IpcChannels = {
   spotifyJobUpdated: 'spotify:job-updated',
   spotifyTrackPatch: 'spotify:track-patch',
   spotifyHoldChanged: 'spotify:hold-changed',
+  spotifySignInChanged: 'spotify:sign-in-changed',
   spotifyJobRemoved: 'spotify:job-removed'
 } as const

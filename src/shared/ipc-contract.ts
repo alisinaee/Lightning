@@ -247,6 +247,9 @@ export interface IpcContract {
   youtubeChooseCookies: { args: []; result: string | null }
   /** The browsers installed here that can lend their YouTube sign-in. */
   youtubeBrowsers: { args: []; result: Exclude<YoutubeOptions['cookiesBrowser'], ''>[] }
+  /** Opens youtube.com in the default browser so the Lightning extension there sends a fresh
+   * YouTube sign-in. */
+  youtubeGetBrowserSignIn: { args: []; result: { opened: boolean } }
   /** macOS: opens System Settings at Full Disk Access (Safari's cookies need it). */
   openFullDiskAccess: { args: []; result: void }
   /** The macOS privacy permissions Lightning holds. */

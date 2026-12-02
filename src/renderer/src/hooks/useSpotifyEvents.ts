@@ -12,6 +12,9 @@ export function useSpotifyEvents(): void {
       window.lightning.onSpotifyJobUpdated((job) => useSpotifyStore.getState().setSummary(job)),
       window.lightning.onSpotifyTrackPatch((patch) => useSpotifyStore.getState().applyPatch(patch)),
       window.lightning.onSpotifyHoldChanged((hold) => useSpotifyStore.getState().setHold(hold)),
+      window.lightning.onSpotifySignInChanged((event) =>
+        useSpotifyStore.getState().applySignIn(event)
+      ),
       window.lightning.onSpotifyJobRemoved((id) => useSpotifyStore.getState().dropJob(id)),
       // Auto sync takes finished files that are gone out of the lists: read the jobs again.
       window.lightning.onHistoryChanged(() => void useSpotifyStore.getState().loadJobs())

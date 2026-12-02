@@ -13,6 +13,7 @@ import type {
 } from '../shared/youtube'
 import type {
   SpotifyHold,
+  SpotifySignInEvent,
   SpotifyJobSummary,
   SpotifyOptions,
   SpotifyProbeProgress,
@@ -142,6 +143,10 @@ const lightningApi = {
     invoke('youtubeChooseFolder', defaultPath),
   youtubeChooseCookies: (): Promise<string | null> => invoke('youtubeChooseCookies'),
   youtubeBrowsers: () => invoke('youtubeBrowsers'),
+  youtubeGetBrowserSignIn: () => invoke('youtubeGetBrowserSignIn'),
+  /** A fresh YouTube sign-in from the browser was saved. */
+  onYoutubeSignInArrived: (callback: () => void): (() => void) =>
+    subscribe('youtubeSignInArrived', callback),
   openFullDiskAccess: (): Promise<void> => invoke('openFullDiskAccess'),
   permissionStatus: () => invoke('permissionStatus'),
   guidePermission: (kind: IpcContract['guidePermission']['args'][0]): Promise<void> =>
@@ -261,6 +266,8 @@ const lightningApi = {
     subscribe('spotifyTrackPatch', callback),
   onSpotifyHoldChanged: (callback: (hold: SpotifyHold | null) => void): (() => void) =>
     subscribe('spotifyHoldChanged', callback),
+  onSpotifySignInChanged: (callback: (event: SpotifySignInEvent) => void): (() => void) =>
+    subscribe('spotifySignInChanged', callback),
   onSpotifyJobRemoved: (callback: (jobId: string) => void): (() => void) =>
     subscribe('spotifyJobRemoved', callback),
 

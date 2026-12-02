@@ -214,5 +214,16 @@ export default {
     few: '{count} трека уже загружены',
     many: '{count} треков уже загружены',
     other: '{count} трека уже загружены'
-  }
+  },
+  'Getting a fresh sign-in from your browser…': 'Получаем свежий вход из вашего браузера…',
+  'YouTube needs a sign-in': 'YouTube требует входа',
+  'Fix…': 'Исправить…',
+  'Open youtube.com in your browser once while signed in.':
+    'Один раз откройте youtube.com в браузере, где вы вошли в аккаунт.',
+  'Get sign-in from browser': 'Получить вход из браузера',
+  'No answer from the Lightning extension. Is it installed and turned on in this browser?':
+    'Расширение Lightning не отвечает. Оно установлено и включено в этом браузере?',
+  'Recommended: Lightning opens your browser and its extension sends the sign-in.':
+    'Рекомендуется: Lightning открывает браузер, а его расширение присылает вход.',
+  'Other ways': 'Другие способы'
 } satisfies Dict

@@ -158,6 +158,17 @@ export interface SpotifyExistingResult {
   inFolder: number[]
 }
 
+/** Where a YouTube sign-in problem stands: the browser extension is asked for fresh cookies, or the
+ * person has to give Lightning a sign-in. */
+export type SpotifySignIn = 'asking-browser' | 'needs-user'
+
+/** Pushed to the window when the sign-in situation changes. */
+export interface SpotifySignInEvent {
+  signIn?: SpotifySignIn
+  /** A fresh sign-in arrived and was saved: test the source again. */
+  arrived?: boolean
+}
+
 /** What the add dialog's Test button learns about the download source. */
 export interface SpotifyTestResult {
   provider: SpotifyProviderId
@@ -168,6 +179,9 @@ export interface SpotifyTestResult {
   track?: { index: number; title: string; artists: string[] }
   match?: { title: string; channel?: string; deltaSec: number; score: number; topic: boolean }
   formats?: { opusKbps?: number; aacKbps?: number; premium: boolean }
+  /** With problem 'signin': Lightning is asking the browser extension for a fresh sign-in, or the
+   * person has to fix it. */
+  signIn?: SpotifySignIn
   /** 'm4a' when 256 kb/s AAC (Premium) is on offer, else 'auto' (Opus). */
   suggested: 'auto' | 'm4a'
   ms: number
@@ -236,6 +250,8 @@ export interface SpotifyStatus {
   webplayer: 'ok' | 'broken' | 'untested'
   api: 'none' | 'ok' | 'bad-key'
   hold: SpotifyHold | null
+  /** With hold 'youtube-signin': what is being done about it. */
+  signIn?: SpotifySignIn
 }
 
 // ---- Links ----

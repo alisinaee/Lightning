@@ -5,6 +5,8 @@ import { useYoutubeStore } from '../../store/useYoutubeStore'
 import { Button } from '../ui/button'
 import type { SettingsPage } from '../SettingsDialog'
 import { needsSignIn } from './youtubeErrors'
+import { BrowserSignInButton, BrowserSignInNoAnswer, BrowserSignInWaiting } from './BrowserSignIn'
+import { useBrowserSignIn } from './useBrowserSignIn'
 
 type Browser = 'chrome' | 'safari' | 'firefox' | 'edge' | 'brave'
 
@@ -30,6 +32,7 @@ export function YoutubeSignInFix({
   const [pending, setPending] = useState<Browser | null>(null)
   const [busy, setBusy] = useState(false)
   const isMac = window.lightning.platform === 'darwin'
+  const fromBrowser = useBrowserSignIn(() => void onFixed())
 
   useEffect(() => {
     let live = true
@@ -85,8 +88,28 @@ export function YoutubeSignInFix({
               'YouTube asks for a sign-in on this video. Pick one way below. Your sign-in stays on this computer and is used only for YouTube downloads.'
             )}
           </div>
+          <div className="mt-1 text-[11.5px] leading-snug text-muted-foreground">
+            {t('Open youtube.com in your browser once while signed in.')}
+          </div>
         </div>
       </div>
+
+      {pending !== 'safari' && (
+        <div className="flex flex-col gap-1.5">
+          <div className="text-[11.5px] leading-snug text-muted-foreground">
+            {t('Recommended: Lightning opens your browser and its extension sends the sign-in.')}
+          </div>
+          {fromBrowser.state === 'waiting' ? (
+            <BrowserSignInWaiting />
+          ) : (
+            <BrowserSignInButton state={fromBrowser.state} start={fromBrowser.start} />
+          )}
+          {fromBrowser.state === 'no-answer' && <BrowserSignInNoAnswer />}
+          <div className="pt-1 text-[11.5px] font-medium text-muted-foreground">
+            {t('Other ways')}
+          </div>
+        </div>
+      )}
 
       {pending === 'safari' ? (
         <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3 text-[12px] leading-snug">

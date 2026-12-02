@@ -3,6 +3,7 @@ import { CircleNotch, HardDrives, WifiSlash } from '@phosphor-icons/react'
 import type { SpotifyHold } from '@shared/spotify'
 import { Button } from '../ui/button'
 import type { SettingsPage } from '../SettingsDialog'
+import { AskingBrowserLine } from './SpotifySignInNotice'
 import { YoutubeSignInFix } from '../youtube/YoutubeSignInFix'
 import { useSpotifyStore } from '../../store/useSpotifyStore'
 
@@ -16,7 +17,15 @@ export function SpotifyHoldBanner({
   onOpenSettings?: (page?: SettingsPage) => void
 }): React.JSX.Element {
   const releaseHold = useSpotifyStore((store) => store.releaseHold)
+  const signIn = useSpotifyStore((store) => store.signIn)
   if (hold === 'youtube-signin') {
+    if (signIn === 'asking-browser') {
+      return (
+        <div className="border-b-[0.5px] border-border px-3 py-2.5">
+          <AskingBrowserLine />
+        </div>
+      )
+    }
     return (
       <div className="border-b-[0.5px] border-border px-3 pb-3">
         <YoutubeSignInFix onFixed={() => releaseHold()} onOpenSettings={onOpenSettings} />

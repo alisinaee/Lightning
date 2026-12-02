@@ -40,7 +40,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '../ui/dialog'
-import { YoutubeSignInFix } from '../youtube/YoutubeSignInFix'
+import { SourceSignIn } from './SpotifySignInNotice'
 import { SourceChip } from './SpotifySourceChip'
 import { useAppStore } from '../../store/useAppStore'
 import { useSpotifyStore } from '../../store/useSpotifyStore'
@@ -203,6 +203,17 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
     optionsRef.current = options
   }, [options])
   const testedFor = useRef<string | null>(null)
+  // Lightning may be asking the browser extension for a fresh sign-in; when one arrives the
+  // source is tested again by itself.
+  const signInPushed = useSpotifyStore((store) => store.signIn)
+  const signInArrivals = useSpotifyStore((store) => store.signInArrivals)
+  const seenArrivals = useRef(signInArrivals)
+  const signInNow =
+    test?.problem === 'signin'
+      ? test.signIn === 'asking-browser' && signInPushed !== 'needs-user'
+        ? 'asking-browser'
+        : 'needs-user'
+      : undefined
 
   const folder = folderPick ?? options?.folder ?? ''
   const read = head?.read ?? 0
@@ -469,6 +480,12 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
     }
   }, [])
 
+  useEffect(() => {
+    if (seenArrivals.current === signInArrivals) return
+    seenArrivals.current = signInArrivals
+    if (testedFor.current && probeRef.current === testedFor.current) void runTest()
+  }, [signInArrivals, runTest])
+
   // One check of the source as soon as the link is read.
   useEffect(() => {
     if (step !== 'review') return
@@ -647,7 +664,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
 
   return (
     <>
-      <DialogHeader className="border-b-[0.5px] border-border px-5 py-4">
+      <DialogHeader className="shrink-0 border-b-[0.5px] border-border px-5 py-4">
         <DialogTitle className="text-[16px] font-semibold">{title}</DialogTitle>
         <DialogDescription className="text-[12.5px]">{description}</DialogDescription>
       </DialogHeader>
@@ -757,7 +774,8 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
         )}
 
         {step === 'review' && head && (
-          <div className={cn('flex flex-col gap-3', STEP_IN)}>
+          // The body scrolls as a whole; nothing in it shrinks, and the track list takes what is left.
+          <div className={cn('flex flex-auto shrink-0 flex-col gap-3 [&>*]:shrink-0', STEP_IN)}>
             <div className="flex gap-3 rounded-xl border-[0.5px] border-border p-3">
               {head.coverUrl ? (
                 <img
@@ -853,8 +871,8 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
             )}
 
             {!single && (
-              <div className="flex flex-col gap-2">
-                <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-2 bg-background px-1 pb-1">
+              <div className="flex grow flex-col gap-2">
+                <div className="flex flex-col gap-2 bg-background">
                   <div className="relative">
                     <Search
                       aria-hidden
@@ -1049,7 +1067,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
                     <p role="status" className="text-[11.5px] text-muted-foreground">
                       {t('You can start now. Downloads will wait until you sign in to YouTube.')}
                     </p>
-                    <YoutubeSignInFix onFixed={() => runTest(testTrackIndex())} />
+                    <SourceSignIn signIn={signInNow} onFixed={() => runTest(testTrackIndex())} />
                   </div>
                 )}
                 <p className="ps-[calc(4rem+0.75rem)] text-[11.5px] text-muted-foreground">
@@ -1072,7 +1090,7 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
         )}
       </form>
 
-      <DialogFooter className="mx-0 mb-0 flex-row justify-end gap-2 border-t-[0.5px] border-border px-5 py-3">
+      <DialogFooter className="mx-0 mb-0 shrink-0 flex-row justify-end gap-2 border-t-[0.5px] border-border px-5 py-3">
         {step === 'reading' && (
           <Button type="button" variant="secondary" onClick={cancelReading}>
             {t('Cancel')}
@@ -1155,7 +1173,7 @@ function TrackPicker({
 
   if (count === 0) {
     return (
-      <div className="flex h-72 items-center justify-center rounded-xl border-[0.5px] border-border text-[12.5px] text-muted-foreground">
+      <div className="flex min-h-60 grow basis-72 items-center justify-center rounded-xl border-[0.5px] border-border text-[12.5px] text-muted-foreground">
         {t('No tracks match.')}
       </div>
     )
@@ -1166,7 +1184,7 @@ function TrackPicker({
       ref={scroller}
       role="group"
       aria-label={t('Tracks')}
-      className="relative h-72 overflow-y-auto rounded-xl border-[0.5px] border-border"
+      className="relative min-h-60 shrink-0 grow basis-72 overflow-y-auto rounded-xl border-[0.5px] border-border"
     >
       <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {items.map((item) => {

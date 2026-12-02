@@ -25,6 +25,30 @@
     if (changes.lang) relang(changes.lang.newValue)
   })
 
+  // Lightning's "Get sign-in from browser" button opens youtube.com#lightning-sign-in: hand the
+  // browser's YouTube sign-in to the app, say so on the page, and drop the hash.
+  if (location.hostname === 'www.youtube.com' && location.hash === '#lightning-sign-in') {
+    history.replaceState(null, '', location.pathname + location.search)
+    const toast = (text) => {
+      const show = () => {
+        const el = document.createElement('div')
+        el.setAttribute('role', 'status')
+        el.dir = I18N.dir(lang)
+        el.textContent = text
+        el.style.cssText =
+          'position:fixed;z-index:2147483647;top:16px;inset-inline-end:16px;max-width:320px;padding:12px 16px;border-radius:10px;background:#111;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4)'
+        document.documentElement.append(el)
+        setTimeout(() => el.remove(), 8000)
+      }
+      if (document.body) show()
+      else document.addEventListener('DOMContentLoaded', show, { once: true })
+    }
+    api.runtime
+      .sendMessage({ type: 'youtube-sign-in' })
+      .then((reply) => toast(t(reply?.signedIn && reply.sent ? 'signin_ok' : 'signin_none')))
+      .catch(() => toast(t('signin_none')))
+  }
+
   const STYLE = `
     .lightning-box {
       position: absolute; top: 8px; left: 8px; z-index: 2000; box-sizing: border-box;

@@ -86,7 +86,9 @@
       ps_hint: '{n} selected. Click links or videos to pick them.',
       ps_sending: 'Sending {n}…',
       ps_sent: 'Sent {n} to Lightning.',
-      ps_fail: 'Lightning could not take the links.'
+      ps_fail: 'Lightning could not take the links.',
+      signin_ok: 'Lightning has your YouTube sign-in. You can close this tab.',
+      signin_none: 'Sign in to YouTube on this page, then click the button in Lightning again.'
     },
     fa: {
       checking: 'در حال جستجوی Lightning…',
@@ -174,7 +176,9 @@
       ps_hint: '{n} مورد انتخاب شد. برای انتخاب، روی پیوندها یا ویدیوها کلیک کنید.',
       ps_sending: 'در حال ارسال {n} مورد…',
       ps_sent: '{n} مورد به Lightning فرستاده شد.',
-      ps_fail: 'Lightning نتوانست پیوندها را بپذیرد.'
+      ps_fail: 'Lightning نتوانست پیوندها را بپذیرد.',
+      signin_ok: 'Lightning ورود شما به YouTube را دریافت کرد. می‌توانید این زبانه را ببندید.',
+      signin_none: 'در همین صفحه وارد YouTube شوید، سپس دوباره روی دکمه در Lightning کلیک کنید.'
     },
     ru: {
       checking: 'Поиск Lightning…',
@@ -262,7 +266,9 @@
       ps_hint: 'Выбрано: {n}. Нажимайте на ссылки и видео, чтобы выбрать их.',
       ps_sending: 'Отправка: {n}…',
       ps_sent: 'Отправлено в Lightning: {n}.',
-      ps_fail: 'Lightning не смог принять ссылки.'
+      ps_fail: 'Lightning не смог принять ссылки.',
+      signin_ok: 'Lightning получил ваш вход в YouTube. Эту вкладку можно закрыть.',
+      signin_none: 'Войдите в YouTube на этой странице, затем снова нажмите кнопку в Lightning.'
     }
   }
 

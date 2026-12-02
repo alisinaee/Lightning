@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { dialog, type BrowserWindow } from 'electron'
+import { dialog, shell, type BrowserWindow } from 'electron'
 import { log } from '../logger'
 import { needsSignIn } from '../../shared/signIn'
 import { IpcChannels } from '../../shared/ipc-channels'
@@ -17,6 +17,16 @@ import { loadYoutubeOptions, saveYoutubeOptions } from '../youtube/options'
 import { savedCookiesPath, sanitizeCookies, signInArgs, writeCookiesFile } from '../youtube/cookies'
 import { installedBrowsers } from '../youtube/browsers'
 import { YoutubeJobManager, type CookieFile } from '../youtube/jobs'
+import {
+  ASK_BROWSER_MS,
+  EXTENSION_SEEN_MS,
+  deliverFreshSignIn,
+  freshSignInBroker,
+  onFreshSignIn,
+  markExtensionSeen,
+  wantsFreshSignIn
+} from '../youtube/signInBroker'
+import { getBrowserSignIn } from '../youtube/browserSignIn'
 import { probeYoutube, type ProbeExtras } from '../youtube/probe'
 import { guidePermission, permissionStatus } from '../permissions'
 import { createJobThrottler, handle, sendToWindow, showAppNotification } from './ipcHelpers'
@@ -41,10 +51,6 @@ export interface BrowserRequests {
   youtubeCookies: boolean
 }
 
-/** How long a download waits for the browser's sign-in before the usual fix shows. */
-const ASK_BROWSER_MS = 90_000
-/** The extension counts as there when it asked for requests this recently. */
-const EXTENSION_SEEN_MS = 2 * 60_000
 const YOUTUBE_COOKIE_DOMAIN = /(^|\.)youtube\.com$/i
 
 const MAX_BATCH = 200
@@ -110,12 +116,16 @@ export async function registerYoutubeHandlers(
   }
   const browserRequests = (): BrowserRequests => {
     extensionSeenAt = Date.now()
-    return { youtubeCookies: stillAsking().length > 0 }
+    markExtensionSeen()
+    return { youtubeCookies: stillAsking().length > 0 || wantsFreshSignIn() }
   }
   const fromBrowserCookies = async (body: Record<string, unknown>): Promise<number> => {
     const waiting = stillAsking()
     asking.clear()
-    if (waiting.length === 0) return 0
+    // Another section (Spotify) may be waiting for the sign-in too.
+    // A cookies.txt the person chose is theirs: it is never replaced for Spotify either.
+    const brokerWaits = wantsFreshSignIn() && (await loadYoutubeOptions()).cookieMode !== 'manual'
+    if (waiting.length === 0 && !brokerWaits) return 0
     const cookies = sanitizeCookies(body.cookies).filter((cookie) =>
       YOUTUBE_COOKIE_DOMAIN.test(cookie.domain.replace(/^\./, ''))
     )
@@ -131,7 +141,8 @@ export async function registerYoutubeHandlers(
     }
     await mkdir(youtubeDataDir(), { recursive: true })
     // 'send': for these downloads only. Otherwise it becomes Lightning's YouTube sign-in.
-    const temporary = body.mode === 'send'
+    // Spotify has no per-video offer, so when it waits the sign-in is saved even for 'send'.
+    const temporary = body.mode === 'send' && !brokerWaits
     if (!temporary) {
       await writeCookiesFile(savedCookiesPath(), cookies)
       await saveYoutubeOptions({ cookieMode: 'saved' })
@@ -149,6 +160,7 @@ export async function registerYoutubeHandlers(
       count: waiting.length,
       saved: !temporary
     })
+    if (brokerWaits) deliverFreshSignIn()
     return waiting.length
   }
   await jobs.load()
@@ -173,6 +185,10 @@ export async function registerYoutubeHandlers(
   })
 
   handle('youtubeBrowsers', async () => installedBrowsers())
+  handle('youtubeGetBrowserSignIn', async () =>
+    getBrowserSignIn(freshSignInBroker, (url) => shell.openExternal(url))
+  )
+  const offSignIn = onFreshSignIn(() => sendToWindow(getWindow(), IpcChannels.youtubeSignInArrived))
 
   handle('openFullDiskAccess', () => guidePermission('fullDisk'))
   handle('permissionStatus', () => permissionStatus())
@@ -330,6 +346,7 @@ export async function registerYoutubeHandlers(
   return {
     async dispose() {
       throttler.dispose()
+      offSignIn()
       for (const offer of offers.values()) {
         clearTimeout(offer.timer)
         if (offer.cookies?.temporary) {

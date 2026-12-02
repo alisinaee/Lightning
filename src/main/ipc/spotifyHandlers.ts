@@ -33,6 +33,8 @@ import { createSpotifyOptionsStore } from '../spotify/options'
 import { createLibrary } from '../spotify/library'
 import { findExisting } from '../spotify/existing'
 import { testSource } from '../spotify/sourceTest'
+import { createSignInAssist } from '../spotify/signInAssist'
+import { freshSignInBroker } from '../youtube/signInBroker'
 import { jobDir } from '../spotify/paths'
 import { createYoutubeProvider } from '../spotify/providers/youtube'
 import { createTrackSearch } from '../spotify/trackSearch'
@@ -188,6 +190,15 @@ export async function registerSpotifyHandlers(
     patches.clear()
   }
 
+  // A stale YouTube sign-in is mended by asking the browser extension for a fresh one.
+  const signInAssist = createSignInAssist({
+    broker: freshSignInBroker,
+    releaseHold: (only) => jobs.releaseHold(only),
+    manualCookies: async () => (await loadYoutubeOptions()).cookieMode === 'manual',
+    push: (event) => send(IpcChannels.spotifySignInChanged, event),
+    log: (message, data) => log.info('spotify', message, data)
+  })
+
   const jobs = new SpotifyJobManager({
     dataDir,
     options,
@@ -205,7 +216,10 @@ export async function registerSpotifyHandlers(
       for (const state of patch.states) states.set(state.i, state)
       patchTimer ??= setTimeout(flushPatches, PATCH_EVERY_MS)
     },
-    onHold: (hold) => send(IpcChannels.spotifyHoldChanged, hold),
+    onHold: (hold) => {
+      send(IpcChannels.spotifyHoldChanged, hold)
+      if (hold === 'youtube-signin') void signInAssist.signInNeeded('hold')
+    },
     onRemoved: (id) => {
       patches.delete(id)
       send(IpcChannels.spotifyJobRemoved, id)
@@ -302,7 +316,8 @@ export async function registerSpotifyHandlers(
       ffmpeg: youtubeStatus.ffmpeg,
       webplayer: webPlayerBroken.value ? 'broken' : webPlayerSeen ? 'ok' : 'untested',
       api: apiStatus.value,
-      hold: jobs.currentHold()
+      hold: jobs.currentHold(),
+      signIn: jobs.currentHold() === 'youtube-signin' ? signInAssist.state() : undefined
     }
   })
 
@@ -381,7 +396,7 @@ export async function registerSpotifyHandlers(
     }
     const meta = probes.get(probeId)
     if (!meta) throw new Error(t('That link was read too long ago. Read it again.'))
-    return testSource(
+    const result = await testSource(
       {
         ...youtubeDeps,
         log: (level, message, data) => log[level]('spotify', message, data)
@@ -389,6 +404,9 @@ export async function registerSpotifyHandlers(
       meta.tracks,
       index
     )
+    if (result.ok) signInAssist.signInWorks()
+    else if (result.problem === 'signin') result.signIn = await signInAssist.signInNeeded('test')
+    return result
   })
   handle('spotifyListJobs', async () => jobs.list())
   handle('spotifyWatchJob', async (_event, jobId) => {
@@ -510,6 +528,7 @@ export async function registerSpotifyHandlers(
     async dispose() {
       clearInterval(engineTimer)
       offYoutubeOptions()
+      signInAssist.dispose()
       if (patchTimer) clearTimeout(patchTimer)
       throttler.dispose()
       await jobs.suspendAll()

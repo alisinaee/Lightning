@@ -202,5 +202,16 @@ export default {
   '{n} in this folder · {m} elsewhere in your Spotify downloads':
     '{n} در این پوشه · {m} جای دیگر در دانلودهای Spotify شما',
   'Download {count} tracks': { other: 'دانلود {count} آهنگ' },
-  '{count} tracks are already downloaded': { other: '{count} آهنگ قبلاً دانلود شده' }
+  '{count} tracks are already downloaded': { other: '{count} آهنگ قبلاً دانلود شده' },
+  'Getting a fresh sign-in from your browser…': 'در حال گرفتن ورود تازه از مرورگر شما…',
+  'YouTube needs a sign-in': 'YouTube به ورود نیاز دارد',
+  'Fix…': 'رفع…',
+  'Open youtube.com in your browser once while signed in.':
+    'یک بار youtube.com را در مرورگر خود و با حساب وارد‌شده باز کنید.',
+  'Get sign-in from browser': 'گرفتن ورود از مرورگر',
+  'No answer from the Lightning extension. Is it installed and turned on in this browser?':
+    'افزونهٔ Lightning پاسخی نداد. آیا در این مرورگر نصب و روشن است؟',
+  'Recommended: Lightning opens your browser and its extension sends the sign-in.':
+    'پیشنهادی: Lightning مرورگر شما را باز می‌کند و افزونه‌اش ورود را می‌فرستد.',
+  'Other ways': 'راه‌های دیگر'
 } satisfies Dict
