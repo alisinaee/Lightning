@@ -4,6 +4,7 @@
 //   node scripts/fetch-yt-dlp.mjs darwin-arm64    one target
 //   node scripts/fetch-yt-dlp.mjs all             every target Lightning ships
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,8 +14,10 @@ import { fileURLToPath } from 'node:url'
 export const YT_DLP_VERSION = '2026.11.23'
 const BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}`
 const ASSETS = {
-  'darwin-arm64': 'yt-dlp_macos',
-  'darwin-x64': 'yt-dlp_macos',
+  // macOS gets the ONEDIR build (a folder), which starts in well under a second; the single file
+  // checks all its unpacked files again on every run, about 15 s each. Both Mac builds are universal.
+  'darwin-arm64': 'yt-dlp_macos.zip',
+  'darwin-x64': 'yt-dlp_macos.zip',
   'win32-x64': 'yt-dlp.exe',
   'win32-arm64': 'yt-dlp_arm64.exe',
   'linux-x64': 'yt-dlp_linux',
@@ -35,7 +38,8 @@ async function fetchTarget(target, checksums) {
     throw new Error(`No yt-dlp build for ${target}. Known: ${Object.keys(ASSETS).join(', ')}`)
   const out = join(root, 'vendor', 'yt-dlp', target)
   const isWin = target.startsWith('win32')
-  const exe = join(out, isWin ? 'yt-dlp.exe' : 'yt-dlp')
+  const isMac = target.startsWith('darwin')
+  const exe = join(out, isWin ? 'yt-dlp.exe' : isMac ? 'yt-dlp_macos' : 'yt-dlp')
   const stamp = join(out, '.version')
   if (
     existsSync(exe) &&
@@ -57,15 +61,27 @@ async function fetchTarget(target, checksums) {
 
   const tmp = join(tmpdir(), `yt-dlp-fetch-${Date.now()}-${target}`)
   await mkdir(tmp, { recursive: true })
-  const tmpExe = join(tmp, isWin ? 'yt-dlp.exe' : 'yt-dlp')
-  await writeFile(tmpExe, bytes)
-  if (!isWin) {
-    await chmod(tmpExe, 0o755)
+  if (isMac) {
+    // The zip holds yt-dlp_macos and _internal/ at its top level. ditto keeps permissions.
+    const zip = join(tmp, 'yt-dlp_macos.zip')
+    const unpacked = join(tmp, 'out')
+    await writeFile(zip, bytes)
+    if (process.platform === 'darwin') execFileSync('ditto', ['-x', '-k', zip, unpacked])
+    else execFileSync('unzip', ['-q', zip, '-d', unpacked])
+    await chmod(join(unpacked, 'yt-dlp_macos'), 0o755)
+    await rm(zip)
+    await rename(unpacked, join(tmp, 'ready'))
+  } else {
+    const tmpExe = join(tmp, 'ready', isWin ? 'yt-dlp.exe' : 'yt-dlp')
+    await mkdir(dirname(tmpExe), { recursive: true })
+    await writeFile(tmpExe, bytes)
+    if (!isWin) await chmod(tmpExe, 0o755)
   }
 
   await rm(out, { recursive: true, force: true })
   await mkdir(dirname(out), { recursive: true })
-  await rename(tmp, out)
+  await rename(join(tmp, 'ready'), out)
+  await rm(tmp, { recursive: true, force: true })
   await writeFile(stamp, YT_DLP_VERSION + '\n', 'utf-8')
   console.log(`yt-dlp ${YT_DLP_VERSION} ${target}: installed`)
 }

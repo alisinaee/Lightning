@@ -37,7 +37,7 @@ type Stored = Omit<SpotifyOptions, 'spotifyApp' | 'server'> & {
   server: { baseUrl: string }
 }
 
-const PROVIDER_IDS: readonly SpotifyProviderId[] = ['youtube', 'server', 'tool']
+const PROVIDER_IDS: readonly SpotifyProviderId[] = ['youtube', 'soundcloud', 'server', 'tool']
 const CONTAINERS = ['auto', 'opus', 'm4a', 'mp3'] as const
 const PATTERNS = ['{artist} - {title}', '{n} - {artist} - {title}', '{title}'] as const
 const LYRICS = ['off', 'lrc', 'embed'] as const
@@ -76,9 +76,14 @@ function cleanProviders(value: unknown): Stored['providerOrder'] {
     }
   }
   // Every provider is always listed, so the order can always be shown in full.
-  for (const fallback of d.providerOrder) {
-    if (!slots.some((slot) => slot.id === fallback.id)) slots.push({ ...fallback })
-  }
+  // One that is missing (saved before it existed) goes after the last provider that precedes it by
+  // default, so SoundCloud lands, enabled, after YouTube.
+  d.providerOrder.forEach((fallback, at) => {
+    if (slots.some((slot) => slot.id === fallback.id)) return
+    const earlier = new Set(d.providerOrder.slice(0, at).map((slot) => slot.id))
+    const after = slots.reduce((last, slot, i) => (earlier.has(slot.id) ? i : last), -1)
+    slots.splice(after + 1, 0, { ...fallback })
+  })
   return slots
 }
 

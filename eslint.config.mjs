@@ -7,7 +7,7 @@ import eslintPluginReactRefresh from 'eslint-plugin-react-refresh'
 
 export default defineConfig(
   // extension/ is plain browser JavaScript (no build step), with its own globals.
-  { ignores: ['**/node_modules', '**/dist', '**/out', 'extension'] },
+  { ignores: ['**/node_modules', '**/dist', '**/out', 'extension', 'vendor'] },
   tseslint.configs.recommended,
   eslintPluginReact.configs.flat.recommended,
   eslintPluginReact.configs.flat['jsx-runtime'],

@@ -9,7 +9,7 @@
 // The first accepted pick (see match.ts) wins. yt-dlp searches only when no YouTube call got an
 // answer at all (the network failed), never because the lists were empty.
 
-import { pick, queries, score, splitTitle, type MatchCandidate } from './match'
+import { describeTop, pick, queries, score, splitTitle, type MatchCandidate } from './match'
 import type { FetchLike } from './fetchTypes'
 import type { ProviderResult } from './providers/types'
 import { searchCandidates, type YoutubeProviderDeps } from './providers/youtube'
@@ -66,7 +66,9 @@ export function createTrackSearch(deps: TrackSearchDeps): TrackSearch {
     })
 
     /** Counts the candidates and returns the accepted one, if any. */
+    const seen = new Map<string, MatchCandidate>()
     const consider = (candidates: MatchCandidate[]): MatchCandidate | null => {
+      for (const c of candidates) if (!seen.has(c.id)) seen.set(c.id, c)
       for (const c of candidates) {
         const s = score(track, c)
         if (s !== null && (stats.best === null || s > stats.best)) stats.best = s
@@ -154,7 +156,8 @@ export function createTrackSearch(deps: TrackSearchDeps): TrackSearch {
       track: trackLabel(track),
       ytm: stats.ytm,
       yt: stats.yt,
-      best: stats.best
+      best: stats.best,
+      top: describeTop(track, [...seen.values()])
     })
     return { ok: true, picked: null, stats }
   }

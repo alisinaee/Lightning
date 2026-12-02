@@ -2,13 +2,13 @@
 // injected `run` and `spawn`, so this file never imports electron.
 
 import type { ChildProcess } from 'node:child_process'
-import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { needsSignIn } from '../../../shared/signIn'
 import type { MatchCandidate, MatchQuery } from '../match'
 import type { SearchOutcome, TrackSearch } from '../trackSearch'
 import type { SpotifyTrackMeta } from '../../../shared/spotify'
 import type { AudioProvider, ProviderContext, ProviderResult } from './types'
+import { cancelled, runDownload } from './ytdlpDownload'
 
 export interface YoutubeProviderDeps {
   run: (
@@ -51,23 +51,17 @@ function semaphore(limit: number): <T>(task: () => Promise<T>) => Promise<T> {
   }
 }
 
-const errorText = (error: unknown): string =>
+export const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /** The last meaningful line of yt-dlp's stderr, without its "ERROR:" prefix. */
-function lastLine(text: string): string {
+export function lastLine(text: string): string {
   const lines = text
     .split('\n')
     .map((line) => line.replace(/^ERROR:\s*/, '').trim())
     .filter(Boolean)
   return lines[lines.length - 1] ?? 'yt-dlp failed'
 }
-
-const cancelled = (): ProviderResult => ({
-  ok: false,
-  kind: 'transient',
-  message: 'Cancelled'
-})
 
 /** Maps a failed yt-dlp run (exit code, stderr or a spawn error) to a provider result. */
 export function classify(stderr: string, error?: unknown): ProviderResult {
@@ -81,17 +75,6 @@ export function classify(stderr: string, error?: unknown): ProviderResult {
   if (UNAVAILABLE.test(stderr)) return { ok: false, kind: 'no-match' }
   const message = error !== undefined ? errorText(error) : lastLine(stderr)
   return { ok: false, kind: 'transient', message }
-}
-
-/** The finished download: the a.* file, skipping yt-dlp's partial and temporary files. */
-async function outputFile(dir: string): Promise<string | undefined> {
-  try {
-    const names = await readdir(dir)
-    const name = names.find((n) => /^a\./.test(n) && !/\.(part|ytdl|temp)$/.test(n))
-    return name ? join(dir, name) : undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** One yt-dlp flat search on YouTube Music: the candidates, or the failure as a provider result. */
@@ -175,86 +158,13 @@ export function createYoutubeProvider(deps: YoutubeProviderDeps): AudioProvider 
       `https://www.youtube.com/watch?v=${id}`
     ]
 
-    let child: ChildProcess
-    try {
-      child = deps.spawn(args)
-    } catch (error) {
-      return classify('', error)
-    }
-
-    return new Promise<ProviderResult>((resolve) => {
-      let settled = false
-      let stderr = ''
-      let buffer = ''
-
-      const finish = (result: ProviderResult): void => {
-        if (settled) return
-        settled = true
-        ctx.signal.removeEventListener('abort', onAbort)
-        resolve(result)
+    return runDownload(deps.spawn, args, ctx, {
+      classify,
+      match: id,
+      // A video that is gone must not keep its cached match.
+      onNoMatch: () => {
+        ctx.state.match = undefined
       }
-
-      const onAbort = (): void => {
-        child.kill('SIGTERM')
-        finish(cancelled())
-      }
-
-      // yt-dlp prints one JSON object per line from the progress template.
-      const handleLine = (raw: string): void => {
-        const text = raw.trim().replace(/^download:/, '')
-        if (!text.startsWith('{')) return
-        let p: Record<string, unknown>
-        try {
-          p = JSON.parse(text)
-        } catch {
-          return
-        }
-        const received = Number(p.downloaded_bytes) || 0
-        const total = Number(p.total_bytes ?? p.total_bytes_estimate) || undefined
-        const speed = Number(p.speed) || undefined
-        ctx.onProgress(received, total, speed)
-      }
-
-      if (ctx.signal.aborted) {
-        child.kill('SIGTERM')
-        finish(cancelled())
-        return
-      }
-      ctx.signal.addEventListener('abort', onAbort, { once: true })
-
-      child.stdout?.setEncoding('utf8')
-      child.stdout?.on('data', (chunk: string) => {
-        buffer += chunk
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        lines.forEach(handleLine)
-      })
-      child.stderr?.setEncoding('utf8')
-      child.stderr?.on('data', (chunk: string) => {
-        stderr += chunk
-      })
-      child.on('error', (error) => finish(classify(stderr, error)))
-      child.on('close', (code) => {
-        if (buffer) handleLine(buffer)
-        buffer = ''
-        if (settled) return
-        if (code === 0) {
-          void outputFile(ctx.tmpDir).then((file) => {
-            if (file) finish({ ok: true, file, match: id })
-            else
-              finish({
-                ok: false,
-                kind: 'transient',
-                message: 'yt-dlp finished without a file'
-              })
-          })
-          return
-        }
-        const result = classify(stderr)
-        // A video that is gone must not keep its cached match.
-        if (result.ok === false && result.kind === 'no-match') ctx.state.match = undefined
-        finish(result)
-      })
     })
   }
 

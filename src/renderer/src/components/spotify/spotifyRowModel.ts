@@ -123,6 +123,8 @@ export function providerName(id: SpotifyProviderId | undefined): string {
   switch (id) {
     case 'youtube':
       return 'YouTube'
+    case 'soundcloud':
+      return 'SoundCloud'
     case 'server':
       return t('Your server')
     case 'tool':
@@ -130,6 +132,23 @@ export function providerName(id: SpotifyProviderId | undefined): string {
     default:
       return ''
   }
+}
+
+/** The sources a person can switch on and order in the options (the server and tool are not offered yet). */
+export const LISTED_SOURCES: readonly SpotifyProviderId[] = ['youtube', 'soundcloud']
+
+/** A source's name where sources are listed, as the options and the add dialog say it. */
+export function sourceName(id: SpotifyProviderId): string {
+  return id === 'youtube' ? t('YouTube Music') : providerName(id)
+}
+
+/** The enabled listed sources, in order, as one line: "YouTube Music, then SoundCloud". */
+export function sourcesLine(order: readonly { id: SpotifyProviderId; enabled: boolean }[]): string {
+  const names = order
+    .filter((slot) => slot.enabled && LISTED_SOURCES.includes(slot.id))
+    .map((slot) => sourceName(slot.id))
+  if (names.length === 0) return t('No source is switched on')
+  return names.reduce((line, name) => t('{sources}, then {next}', { sources: line, next: name }))
 }
 
 interface SpotifyColumns {

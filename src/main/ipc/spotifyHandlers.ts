@@ -36,6 +36,7 @@ import { testSource } from '../spotify/sourceTest'
 import { createSignInAssist } from '../spotify/signInAssist'
 import { freshSignInBroker } from '../youtube/signInBroker'
 import { jobDir } from '../spotify/paths'
+import { createSoundcloudProvider } from '../spotify/providers/soundcloud'
 import { createYoutubeProvider } from '../spotify/providers/youtube'
 import { createTrackSearch } from '../spotify/trackSearch'
 import { SpotifyJobManager } from '../spotify/jobs'
@@ -170,6 +171,18 @@ export async function registerSpotifyHandlers(
     search
   }
   const youtube = createYoutubeProvider(youtubeDeps)
+  // SoundCloud needs no sign-in, so it gets the proxy only.
+  const soundcloud = createSoundcloudProvider({
+    run: runYtDlp,
+    spawn: (args: string[]) => spawnYtDlp(args),
+    baseArgs: async () => {
+      const proxy = proxyArg(prefsOf(await loadSettings()))
+      return proxy ? ['--proxy', proxy] : []
+    },
+    strictness: () => current.matchStrictness,
+    available: async () => (await getYoutubeStatus()).binary,
+    log: (level, message, data) => log[level]('spotify', message, data)
+  })
 
   // Pushes
   const throttler = createJobThrottler<SpotifyJobSummary>({
@@ -203,7 +216,7 @@ export async function registerSpotifyHandlers(
     dataDir,
     options,
     library,
-    providers: [youtube],
+    providers: [youtube, soundcloud],
     ffmpegPath: () => ffmpegExecutable(),
     coverFile: (url, signal) => coverFile(url, join(dataDir, 'covers'), signal, getBytes),
     defaultFolder: () => join(getDefaultDownloadsDir(), 'Spotify'),

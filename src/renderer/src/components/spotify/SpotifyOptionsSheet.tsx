@@ -1,6 +1,10 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { CaretDown, ArrowCounterClockwise as RotateCcw, FolderOpen } from '@phosphor-icons/react'
-import { Badge } from '../ui/badge'
+import {
+  CaretDown,
+  CaretUp,
+  ArrowCounterClockwise as RotateCcw,
+  FolderOpen
+} from '@phosphor-icons/react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
@@ -15,8 +19,10 @@ import {
   SPOTIFY_MP3_BITRATES,
   type SpotifyMp3Bitrate,
   type SpotifyNamePattern,
-  type SpotifyOptions
+  type SpotifyOptions,
+  type SpotifyProviderId
 } from '@shared/spotify'
+import { LISTED_SOURCES, sourceName } from './spotifyRowModel'
 
 const SELECT =
   'h-8 min-w-44 rounded-md border-[0.5px] border-input bg-[var(--input-bg)] px-2 text-[12.5px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -172,13 +178,78 @@ function TextField({
   )
 }
 
-/** YouTube Music is the one source today. */
-function Sources(): React.JSX.Element {
+/** Swaps a source with its neighbour among the listed ones; the unlisted slots keep their places. */
+function moved(
+  order: SpotifyOptions['providerOrder'],
+  id: SpotifyProviderId,
+  direction: -1 | 1
+): SpotifyOptions['providerOrder'] {
+  const listed = order
+    .map((slot, at) => ({ slot, at }))
+    .filter((x) => LISTED_SOURCES.includes(x.slot.id))
+  const from = listed.findIndex((x) => x.slot.id === id)
+  const to = from + direction
+  if (from < 0 || to < 0 || to >= listed.length) return order
+  const next = [...order]
+  next[listed[from].at] = listed[to].slot
+  next[listed[to].at] = listed[from].slot
+  return next
+}
+
+/** YouTube Music and SoundCloud, tried in this order for each track. */
+function Sources({
+  options,
+  change
+}: {
+  options: SpotifyOptions
+  change: Change
+}): React.JSX.Element {
+  const listed = options.providerOrder.filter((slot) => LISTED_SOURCES.includes(slot.id))
+  const toggle = (id: SpotifyProviderId, enabled: boolean): void =>
+    change({
+      providerOrder: options.providerOrder.map((slot) =>
+        slot.id === id ? { ...slot, enabled } : slot
+      )
+    })
   return (
     <>
-      <Row title={t('YouTube Music')} hint={t('Finds each track and downloads its audio')}>
-        <Badge variant="secondary">{t('Active')}</Badge>
-      </Row>
+      {listed.map((slot, index) => (
+        <Row
+          key={slot.id}
+          title={sourceName(slot.id)}
+          hint={
+            slot.id === 'youtube'
+              ? t('Finds each track and downloads its audio')
+              : t('Tried when the one above finds no match')
+          }
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('Move {source} up', { source: sourceName(slot.id) })}
+            disabled={index === 0}
+            onClick={() => change({ providerOrder: moved(options.providerOrder, slot.id, -1) })}
+          >
+            <CaretUp aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('Move {source} down', { source: sourceName(slot.id) })}
+            disabled={index === listed.length - 1}
+            onClick={() => change({ providerOrder: moved(options.providerOrder, slot.id, 1) })}
+          >
+            <CaretDown aria-hidden />
+          </Button>
+          <Toggle
+            label={sourceName(slot.id)}
+            checked={slot.enabled}
+            onChange={(enabled) => toggle(slot.id, enabled)}
+          />
+        </Row>
+      ))}
       <p className="py-2.5 text-[11.5px] text-muted-foreground">
         {t('More sources are coming: your own server or tool.')}
       </p>
@@ -453,7 +524,7 @@ export function SpotifyOptionsPanel({
       </Section>
 
       <Section title={t('Sources')}>
-        <Sources />
+        <Sources options={options} change={change} />
       </Section>
 
       <Collapsible>

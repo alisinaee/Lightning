@@ -69,13 +69,19 @@ mac:
     - from: vendor/tdl/darwin-${arch}
       to: tdl
       filter: ['tdl', 'LICENSE']
+    # The folder build (yt-dlp_macos and _internal/); see main/youtube/binary.ts.
     - from: vendor/yt-dlp/darwin-${arch}
       to: yt-dlp
-      filter: ['yt-dlp']
+      filter: ['**/*']
   target:
     - target: dmg
       arch: [x64, arm64]
   identity: '-'
+  # yt-dlp's folder build ships already signed (ad hoc) by PyInstaller. Its Python.framework is a
+  # flat folder that codesign refuses to sign again ("bundle format is ambiguous"), and re-signing
+  # its files would only replace the signatures it has.
+  signIgnore:
+    - Contents/Resources/yt-dlp/
   hardenedRuntime: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist

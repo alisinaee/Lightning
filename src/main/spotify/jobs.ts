@@ -1022,7 +1022,9 @@ export class SpotifyJobManager {
           if (signal.aborted) return 'requeue'
 
           if (result.ok) {
-            const tolerance = provider.id === 'youtube' ? 8000 : 3000
+            // Up to 15 s: an official video on the artist's own channel may start with an intro.
+            const tolerance =
+              provider.id === 'youtube' || provider.id === 'soundcloud' ? 15000 : 3000
             const verdict = await verifyAudio(result.file, ffmpeg, meta.durationMs, tolerance)
             if (signal.aborted) return 'requeue'
             if (!verdict.ok) {

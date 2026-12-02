@@ -44,6 +44,7 @@ import { SourceSignIn } from './SpotifySignInNotice'
 import { SourceChip } from './SpotifySourceChip'
 import { useAppStore } from '../../store/useAppStore'
 import { useSpotifyStore } from '../../store/useSpotifyStore'
+import { sourcesLine } from './spotifyRowModel'
 import { describeError, formatSeconds } from '../../utils/format'
 import { cn } from 'cn'
 
@@ -1041,7 +1042,9 @@ function SpotifyAddForm({ initialUrl }: { initialUrl: string }): React.JSX.Eleme
               <div className="flex flex-col gap-1.5 px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="w-16 shrink-0 text-muted-foreground">{t('Source')}</span>
-                  <span className="font-medium">{t('YouTube Music')}</span>
+                  <span className="font-medium">
+                    {options ? sourcesLine(options.providerOrder) : t('YouTube Music')}
+                  </span>
                   <SourceChip result={test} checking={testing} />
                   <Button
                     type="button"

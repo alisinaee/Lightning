@@ -61,7 +61,7 @@ export type SpotifyProbeResult =
   | { probeId: string; ok: true; head: SpotifyCollectionHead; inLibrary: number[] }
   | { probeId: string; ok: false; code: SpotifyMetaErrorCode; message?: string }
 
-export type SpotifyProviderId = 'youtube' | 'server' | 'tool'
+export type SpotifyProviderId = 'youtube' | 'soundcloud' | 'server' | 'tool'
 
 export type SpotifyTrackStatus =
   'queued' | 'searching' | 'downloading' | 'tagging' | 'done' | 'skipped' | 'no-match' | 'failed'
@@ -225,6 +225,7 @@ export const DEFAULT_SPOTIFY_OPTIONS: SpotifyOptions = {
   folder: '',
   providerOrder: [
     { id: 'youtube', enabled: true },
+    { id: 'soundcloud', enabled: true },
     { id: 'server', enabled: false },
     { id: 'tool', enabled: false }
   ],

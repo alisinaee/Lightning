@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import {
   type MatchCandidate,
+  describeTop,
   isArtistChannel,
   normalize,
   pick,
   queries,
   score,
-  splitTitle
+  splitTitle,
+  titleFit
 } from '../src/main/spotify/match'
 import type { SpotifyTrackMeta } from '../src/shared/spotify'
 
@@ -245,20 +247,31 @@ test.describe('Spotify matching', () => {
   })
 
   test.describe('lyrics and artist channels', () => {
-    test('a lyrics upload loses 10 points but stays acceptable', () => {
-      const plain = cand({ title: 'Blinding Lights', channel: 'The Weeknd', fromSongs: false })
-      const lyrics = { ...plain, title: 'Blinding Lights (Lyrics)' }
-      expect(score(track(), plain)).toBe(80)
-      expect(score(track(), lyrics)).toBe(70)
+    // Changed with the recall scoring: the old cases put the lyrics upload on the artist's own
+    // channel, where it now costs nothing, so the penalty is shown on another channel.
+    test('a lyrics upload from another channel loses 10 points but stays acceptable', () => {
+      const plain = cand({
+        title: 'The Weeknd - Blinding Lights',
+        channel: 'Lyrics Hub',
+        fromSongs: false
+      })
+      const lyrics = { ...plain, title: 'The Weeknd - Blinding Lights (Lyrics)' }
+      expect(score(track(), plain)).toBe(70)
+      expect(score(track(), lyrics)).toBe(60)
       expect(pick(track(), [lyrics], 'normal')).toBe(lyrics)
     })
 
-    test('"visualizer" counts too, and none of it when the Spotify title has the word', () => {
+    test('a lyrics upload on the artist channel costs nothing', () => {
       const plain = cand({ title: 'Blinding Lights', channel: 'The Weeknd', fromSongs: false })
+      const lyrics = { ...plain, title: 'Blinding Lights (Lyrics)' }
+      expect(score(track(), lyrics)).toBe(score(track(), plain))
+    })
+
+    // Changed: "visualizer" used to cost 10. It is the official audio with a still image.
+    test('"visualizer" is not penalised', () => {
+      const plain = cand({ title: 'Blinding Lights', channel: 'Some Channel', fromSongs: false })
       const viz = { ...plain, title: 'Blinding Lights (Official Visualizer)' }
-      expect(score(track(), viz)).toBe(score(track(), plain)! - 10)
-      const t = track({ title: 'Blinding Lights (Lyrics)' })
-      expect(score(t, { ...plain, title: 'Blinding Lights (Lyrics)' })).toBe(score(t, plain))
+      expect(score(track(), viz)).toBe(score(track(), plain))
     })
 
     test('a "lyric video" is penalised once, as a keyword', () => {
@@ -403,4 +416,133 @@ test.describe('Spotify matching', () => {
       expect(splitTitle('(Intro)')).toEqual({ core: '(Intro)', extras: ['Intro'] })
     })
   })
+
+  test.describe('recall scoring: long upload titles', () => {
+    const t = (title: string, artists: string[], seconds: number): SpotifyTrackMeta =>
+      track({ title, artists, durationMs: seconds * 1000 })
+    const video = (title: string, channel: string, duration: number, id = 'v'): MatchCandidate => ({
+      id,
+      title,
+      channel,
+      duration,
+      fromSongs: false,
+      fromIsrc: false
+    })
+
+    test('Khooneye Man: "Koorosh x Arta - Khooneye Man | OFFICIAL TRACK" on "Koorosh and Arta"', () => {
+      const spotify = t('Khooneye Man', ['Koorosh', 'Arta'], 227)
+      const right = video('Koorosh x Arta - Khooneye Man | OFFICIAL TRACK', 'Koorosh and Arta', 227)
+      expect(titleFit(spotify, right.title)).toEqual({ recall: 1, leftover: 0 })
+      expect(score(spotify, right)).toBe(80)
+      expect(pick(spotify, [right], 'strict')).toBe(right)
+    })
+
+    test('тоска: "Naaji - тоска (Official Music Video)" on Naaji', () => {
+      const spotify = t('тоска', ['Naaji'], 163)
+      const right = video('Naaji - тоска (Official Music Video)', 'Naaji', 163)
+      expect(pick(spotify, [right], 'strict')).toBe(right)
+    })
+
+    test('Taghsire Mane: an "Official Visualizer" on "Tiem and Shayan Yo"', () => {
+      const spotify = t('Taghsire Mane', ['Tiem', 'Shayan Yo'], 204)
+      const right = video(
+        'Tiem x Shayan Yo - Taghsire Mane (Official Visualizer)',
+        'Tiem and Shayan Yo',
+        204
+      )
+      expect(score(spotify, right)).toBe(80)
+      expect(pick(spotify, [right], 'strict')).toBe(right)
+    })
+
+    test('Mano Bespar and a spelling that differs by a letter', () => {
+      const spotify = t('Mano Bespar', ['Mehrad Hidden', 'KAVIANO'], 200)
+      const right = video(
+        'Mehrad Hidden x KAVIANO - Mano Bespar (Official Audio)',
+        'Mehrad Hidden',
+        200
+      )
+      expect(pick(spotify, [right], 'normal')).toBe(right)
+      const sloppy = video('Mehrad Hidden - Mano Besspar', 'Mehrad Hidden', 200)
+      expect(pick(spotify, [sloppy], 'normal')).toBe(sloppy)
+    })
+
+    test('Persian transliterations match fuzzily: khooneye, khoone and khunye', () => {
+      const spotify = t('Khooneye Man', ['Koorosh'], 200)
+      for (const spelling of ['Khoone Man', 'Khooneyeh Man', 'Khooneye Man']) {
+        expect(titleFit(spotify, `Koorosh - ${spelling}`).recall).toBe(1)
+      }
+      expect(titleFit(spotify, 'Koorosh - Something Else').recall).toBe(0)
+    })
+
+    test('a medley with many unrelated words loses 5', () => {
+      const spotify = t('Khooneye Man', ['Koorosh'], 200)
+      const single = video('Koorosh - Khooneye Man', 'Koorosh', 200)
+      const medley = video(
+        'Koorosh - Khooneye Man and many other great songs of the year mix tape',
+        'Koorosh',
+        200
+      )
+      expect(score(spotify, single)! - score(spotify, medley)!).toBe(5)
+    })
+
+    test('the Spotify title may use a noise word itself', () => {
+      const spotify = t('New Day', ['Artist'], 200)
+      expect(titleFit(spotify, 'Artist - New Day (Official Video)').recall).toBe(1)
+      expect(titleFit(spotify, 'Artist - Day').recall).toBe(0.5)
+    })
+
+    test('an artist channel allows up to 15 s off when the whole title is there', () => {
+      const spotify = t('Khooneye Man', ['Koorosh', 'Arta'], 200)
+      const intro = video('Koorosh x Arta - Khooneye Man (Official Music Video)', 'Koorosh', 212)
+      expect(score(spotify, intro)).toBe(50)
+      // 0 duration + 30 title + 20 artist channel = 50: below the floor of 60 on its own (a video
+      // search result), so it is accepted only with another signal such as a songs-list hit.
+      expect(pick(spotify, [intro], 'normal')).toBeNull()
+      expect(pick(spotify, [{ ...intro, fromSongs: true }], 'normal')).not.toBeNull()
+      expect(score(spotify, { ...intro, duration: 216 })).toBeNull()
+      expect(score(spotify, { ...intro, channel: 'Somebody Else' })).toBeNull()
+      expect(score(spotify, { ...intro, title: 'Koorosh - Khooneye (Official Video)' })).toBeNull()
+    })
+
+    test('live, reaction, remix, cover and "Live Version" uploads are still rejected', () => {
+      const spotify = t('Khooneye Man', ['Koorosh', 'Arta'], 227)
+      for (const title of [
+        'Koorosh x Arta - Khooneye Man (Live)',
+        'Koorosh x Arta - Khooneye Man (Live Version)',
+        'REACTION to Koorosh x Arta - Khooneye Man',
+        'Koorosh x Arta - Khooneye Man (Remix)',
+        'Khooneye Man cover by someone'
+      ]) {
+        const c = video(title, 'Koorosh and Arta', 227)
+        expect(pick(spotify, [c], 'normal'), title).toBeNull()
+      }
+    })
+
+    test('describeTop lists the best candidates in one line', () => {
+      const spotify = t('Khooneye Man', ['Koorosh'], 227)
+      const line = describeTop(spotify, [
+        video('Koorosh - Khooneye Man', 'Koorosh', 227, 'a'),
+        video('Other', 'Else', 100, 'b')
+      ])
+      expect(line).toBe(
+        '"Koorosh - Khooneye Man" | Koorosh | Δ0s | 80 ; "Other" | Else | Δ127s rejected | 0'
+      )
+      expect(line).not.toContain('\n')
+    })
+  })
+})
+
+test('an AI-generated upload is not taken for the real track', () => {
+  const spotify = track({
+    title: 'Mano Bespar',
+    artists: ['Mehrad Hidden', 'KAVIANO'],
+    durationMs: 270_000
+  })
+  const ai = cand({
+    title: 'Mehrad Hidden & Kaviano - Mano Bespar | AI-Generated Music Video',
+    channel: 'AI Generated Videos',
+    duration: 270,
+    fromSongs: false
+  })
+  expect(pick(spotify, [ai], 'normal')).toBeNull()
 })

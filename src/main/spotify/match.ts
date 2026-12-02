@@ -53,7 +53,11 @@ const KEYWORDS = [
   'lyric video',
   'reaction',
   'mashup',
-  'bass boosted'
+  'bass boosted',
+  'ai generated',
+  'ai cover',
+  'ai version',
+  'ai music'
 ].map((word) => normalize(word))
 
 /** Lower case, unified Persian and Arabic letters and digits, no marks, words separated by spaces. */
@@ -117,15 +121,96 @@ export function queries(track: SpotifyTrackMeta): MatchQuery[] {
   return out
 }
 
-function tokens(s: string): Set<string> {
-  return new Set(normalize(s).split(' ').filter(Boolean))
+const tokenList = (s: string): string[] => normalize(s).split(' ').filter(Boolean)
+
+/** Words that describe the upload, not the song. Kept in the comparison when the Spotify title has them. */
+const NOISE = new Set(
+  [
+    'official',
+    'audio',
+    'video',
+    'music',
+    'track',
+    'lyric',
+    'lyrics',
+    'visualizer',
+    'visualiser',
+    'hd',
+    'hq',
+    '4k',
+    'mv',
+    'clip',
+    'x',
+    'ft',
+    'feat',
+    'featuring',
+    'prod',
+    'new',
+    'full',
+    'version'
+  ].map((word) => normalize(word))
+)
+
+function editDistance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1
+  let prev = Array.from({ length: b.length + 1 }, (_v, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    prev = row
+  }
+  return prev[b.length]
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 0
-  let shared = 0
-  for (const token of a) if (b.has(token)) shared++
-  return shared / (a.size + b.size - shared)
+/**
+ * Equal, or for tokens of 5 letters or more: at most one edit per 5 letters, or a shared prefix of
+ * 5. Persian transliterations vary (khooneye, khoone, khunye).
+ */
+function sameToken(a: string, b: string): boolean {
+  if (a === b) return true
+  const shorter = Math.min(a.length, b.length)
+  if (shorter < 5) return false
+  let prefix = 0
+  while (prefix < shorter && a[prefix] === b[prefix]) prefix++
+  if (prefix >= 5) return true
+  const allowed = Math.floor(Math.max(a.length, b.length) / 5)
+  return editDistance(a, b, allowed) <= allowed
+}
+
+interface TitleFit {
+  /** Share of the Spotify core-title tokens found in the candidate, 0..1. */
+  recall: number
+  /** Candidate tokens that are neither the song, an artist name nor a noise word. */
+  leftover: number
+}
+
+/**
+ * How much of the Spotify title the candidate's title carries. The candidate's artist names and
+ * noise words (official, video, x, ...) are taken out first, unless the Spotify title uses them
+ * itself, so a longer upload title is not punished for naming the artists.
+ */
+export function titleFit(track: SpotifyTrackMeta, candidateTitle: string): TitleFit {
+  const wanted = tokenList(splitTitle(track.title).core)
+  if (wanted.length === 0) {
+    return { recall: normalize(track.title) === normalize(candidateTitle) ? 1 : 0, leftover: 0 }
+  }
+  const own = new Set(wanted)
+  const artistTokens = new Set(track.artists.flatMap((artist) => tokenList(artist)))
+  const have = tokenList(candidateTitle).filter(
+    (token) => own.has(token) || !(artistTokens.has(token) || NOISE.has(token))
+  )
+  const used = new Set<number>()
+  let found = 0
+  for (const token of wanted) {
+    const at = have.findIndex((h, i) => !used.has(i) && sameToken(token, h))
+    if (at >= 0) {
+      used.add(at)
+      found++
+    }
+  }
+  return { recall: found / wanted.length, leftover: have.length - used.size }
 }
 
 /** Whole-word (token sequence) containment, so "sped up" matches "sped up" but not "speedup". */
@@ -143,35 +228,65 @@ function channelName(c: MatchCandidate): string {
 
 const squash = (s: string): string => normalize(s).replace(/ /g, '')
 
-/** The artist's own channel: named like one of the artists (case and spaces ignored), or a VEVO channel. */
+/** The channel's name has one of the artists in it as whole words ("Koorosh and Arta"), or is spelled like one. */
+function channelNamesArtist(track: SpotifyTrackMeta, c: MatchCandidate): boolean {
+  const channel = channelName(c).trim()
+  if (!channel) return false
+  const text = normalize(channel)
+  const name = squash(channel)
+  return track.artists.some((artist) => {
+    const wanted = normalize(artist)
+    return wanted !== '' && (containsPhrase(text, wanted) || squash(artist) === name)
+  })
+}
+
+/**
+ * The artist's own channel: its name has an artist in it (or is spelled like one), or it is a VEVO
+ * channel. A Topic channel is the label's, so it is not counted here.
+ */
 export function isArtistChannel(track: SpotifyTrackMeta, c: MatchCandidate): boolean {
   const channel = (c.channel ?? '').trim()
   if (!channel || isTopic(c)) return false
   if (/VEVO$/i.test(channel)) return true
-  const name = squash(channel)
-  return name !== '' && track.artists.some((artist) => squash(artist) === name)
+  return channelNamesArtist(track, c)
 }
 
-const LYRICS_WORDS = ['lyrics', 'lyric', 'visualizer', 'visualiser'].map((w) => normalize(w))
+const LYRICS_WORDS = ['lyrics', 'lyric'].map((w) => normalize(w))
+/** More than this many words the title does not account for: a medley or a compilation. */
+const LEFTOVER_LIMIT = 4
 
-/** A candidate's score for a track, or null when it is rejected (duration more than 8 s off). */
-export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null {
+interface Scored {
+  points: number
+  rejected: boolean
+  delta?: number
+}
+
+function compute(track: SpotifyTrackMeta, c: MatchCandidate): Scored {
   let points = 0
+  let rejected = false
+  const { recall, leftover } = titleFit(track, c.title)
+  const named = !isTopic(c) && channelNamesArtist(track, c)
+  let delta: number | undefined
   if (c.duration !== undefined) {
-    const delta = Math.abs(c.duration - track.durationMs / 1000)
-    if (delta > 8) return null
-    points += delta <= 2 ? 30 : delta <= 5 ? 20 : 8
+    delta = Math.abs(c.duration - track.durationMs / 1000)
+    // An official video can start with an intro: up to 15 s off is fine on the artist's own
+    // channel when the whole title is there.
+    if (delta > 8 && !(delta <= 15 && named && recall === 1)) rejected = true
+    else points += delta <= 2 ? 30 : delta <= 5 ? 20 : delta <= 8 ? 8 : 0
   }
 
-  const trackCore = splitTitle(track.title).core
-  const candidateCore = splitTitle(c.title).core
-  points += Math.round(jaccard(tokens(trackCore), tokens(candidateCore)) * 30)
+  points += Math.round(recall * 30)
+  if (leftover > LEFTOVER_LIMIT) points -= 5
 
+  // The artist on the channel (the main artist also on a Topic channel) is worth 20; an artist
+  // only named in the title is worth 10.
   const [main, ...others] = track.artists.map((a) => normalize(a)).filter(Boolean)
+  const channelText = normalize(channelName(c))
   const haystack = normalize(`${channelName(c)} ${c.title}`)
-  if (main && containsPhrase(haystack, main)) points += 20
-  else if (isArtistChannel(track, c)) points += 20
-  else if (others.some((artist) => containsPhrase(haystack, artist))) points += 10
+  if ((main && containsPhrase(channelText, main)) || isArtistChannel(track, c)) points += 20
+  else if ([main, ...others].some((artist) => artist && containsPhrase(haystack, artist))) {
+    points += 10
+  }
 
   if (isTopic(c) || c.fromSongs) points += 10
   if (c.fromIsrc) points += 10
@@ -184,15 +299,47 @@ export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null
     if (inCandidate && !inTrack) points -= 25
     else if (inTrack && !inCandidate) points -= 15
   }
-  // Lyric and visualizer uploads are the right recording, just not the best source: they lose to
-  // an official audio, a Topic channel or the artist's own channel, but stay acceptable. A
-  // "lyric video" is already penalised as a keyword above.
+  // A lyrics upload is the right recording, just not the best source: it loses to an official
+  // audio, a Topic channel or the artist's own channel, but stays acceptable. On the artist's own
+  // channel it is theirs and costs nothing. A "lyric video" is already penalised as a keyword
+  // above. A "visualizer" is the official audio with a still image, so it costs nothing.
   const lyricsInCandidate = LYRICS_WORDS.some((w) => containsPhrase(candidateText, w))
   const lyricsInTrack = LYRICS_WORDS.some((w) => containsPhrase(trackText, w))
-  if (lyricsInCandidate && !lyricsInTrack && !containsPhrase(candidateText, 'lyric video')) {
+  if (
+    lyricsInCandidate &&
+    !lyricsInTrack &&
+    !containsPhrase(candidateText, 'lyric video') &&
+    !isArtistChannel(track, c)
+  ) {
     points -= 10
   }
-  return points
+  return { points, rejected, delta }
+}
+
+/** A candidate's score for a track, or null when it is rejected (duration too far off). */
+export function score(track: SpotifyTrackMeta, c: MatchCandidate): number | null {
+  const scored = compute(track, c)
+  return scored.rejected ? null : scored.points
+}
+
+/**
+ * The best few candidates as one log line, for telling why a track found no match:
+ * `"title" | channel | Δ12s | 59` (a rejected duration shows as `Δ66s rejected`).
+ */
+export function describeTop(
+  track: SpotifyTrackMeta,
+  candidates: MatchCandidate[],
+  count = 3
+): string {
+  const rows = candidates.map((c) => ({ c, s: compute(track, c) }))
+  rows.sort((a, b) => Number(a.s.rejected) - Number(b.s.rejected) || b.s.points - a.s.points)
+  return rows
+    .slice(0, count)
+    .map(({ c, s }) => {
+      const delta = s.delta === undefined ? 'Δ?' : `Δ${Math.round(s.delta)}s`
+      return `"${c.title}" | ${c.channel ?? '?'} | ${delta}${s.rejected ? ' rejected' : ''} | ${s.points}`
+    })
+    .join(' ; ')
 }
 
 /**

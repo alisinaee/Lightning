@@ -197,6 +197,9 @@ export default {
   Works: 'کار می‌کند',
   'You can start now. Downloads will wait until you sign in to YouTube.':
     'می‌توانید همین حالا شروع کنید. دانلودها تا ورود شما به YouTube منتظر می‌مانند.',
+  'No source is switched on': 'هیچ منبعی روشن نیست',
+  'Tried when the one above finds no match': 'وقتی منبع بالا تطبیقی پیدا نکند، این امتحان می‌شود',
+  '{sources}, then {next}': '{sources}، سپس {next}',
   'YouTube Music': 'YouTube Music',
   '{kbps} kb/s': '{kbps} kb/s',
   '{n} in this folder · {m} elsewhere in your Spotify downloads':

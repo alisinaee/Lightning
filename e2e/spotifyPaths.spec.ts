@@ -246,7 +246,12 @@ test.describe('options store', () => {
     expect(options.lyrics).toBe(DEFAULT_SPOTIFY_OPTIONS.lyrics)
     expect(options.dedupe).toBe(DEFAULT_SPOTIFY_OPTIONS.dedupe)
     expect(options.embedCover).toBe(DEFAULT_SPOTIFY_OPTIONS.embedCover)
-    expect(options.providerOrder.map((slot) => slot.id)).toEqual(['youtube', 'server', 'tool'])
+    expect(options.providerOrder.map((slot) => slot.id)).toEqual([
+      'youtube',
+      'soundcloud',
+      'server',
+      'tool'
+    ])
     expect(options.tool).toEqual({ path: '/bin/x', args: ['ok'] })
   })
 

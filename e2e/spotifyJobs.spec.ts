@@ -116,11 +116,11 @@ async function okFile(ctx: ProviderContext): Promise<ProviderResult> {
   return { ok: true, file, match: 'vid' }
 }
 
-function fake(behavior?: Behavior): Fake {
+function fake(behavior?: Behavior, id: AudioProvider['id'] = 'youtube'): Fake {
   const calls: string[] = []
   const concurrent = { now: 0, max: 0 }
   const provider: AudioProvider = {
-    id: 'youtube',
+    id,
     available: async () => true,
     async fetch(ctx) {
       calls.push(ctx.track.id)
@@ -155,6 +155,8 @@ async function harness(
     sleep?: (ms: number) => Promise<void>
     library?: SpotifyLibrary
     sameAs?: Harness
+    /** More providers after the first, in the order they are listed. */
+    more?: AudioProvider[]
   } = {}
 ): Promise<Harness> {
   const base = extra.sameAs ? join(root, name) : await mkdtemp(join(root, `${name}-`))
@@ -182,7 +184,7 @@ async function harness(
     dataDir,
     options,
     library,
-    providers: [fakeProvider.provider],
+    providers: [fakeProvider.provider, ...(extra.more ?? [])],
     ffmpegPath: () => ffmpeg,
     coverFile: async () => null,
     defaultFolder: () => out,
@@ -593,4 +595,38 @@ test("a job keeps the format it was started with, not the options'", async () =>
   )
   expect(meta.container).toBe('m4a')
   expect(meta.mp3Bitrate).toBe(320)
+})
+
+test('a no-match on YouTube falls through to SoundCloud, which is recorded as the source', async () => {
+  const youtube = fake(async (ctx) => {
+    const n = Number(ctx.track.title.replace('Song ', ''))
+    if (n === 1) return okFile(ctx)
+    return { ok: false, kind: 'no-match' }
+  })
+  const soundcloud = fake(async (ctx) => {
+    const n = Number(ctx.track.title.replace('Song ', ''))
+    if (n === 2) return { ok: false, kind: 'no-match' }
+    return okFile(ctx)
+  }, 'soundcloud')
+  const h = await harness('soundcloud-fallback', youtube, { more: [soundcloud.provider] })
+  await h.manager.load()
+  const { jobId } = await h.manager.start(
+    collection('playlist', 'Two sources', makeTracks(3)),
+    'all'
+  )
+  await waitFor(() => job(h, jobId).status === 'completed')
+
+  // Track 0: YouTube said no, SoundCloud supplied it. Track 1: YouTube. Track 2: nobody.
+  expect(youtube.calls).toHaveLength(3)
+  expect([...soundcloud.calls].sort()).toEqual([id22('T', 0), id22('T', 2)])
+  expect(job(h, jobId).counts.done).toBe(2)
+  expect(job(h, jobId).counts['no-match']).toBe(1)
+  const state = JSON.parse(
+    await readFile(join(h.dataDir, 'collections', `${jobId}.state.json`), 'utf-8')
+  ) as Array<{ i: number; s: string; p?: string; q?: string }>
+  const by = (i: number): { s: string; p?: string; q?: string } => state.find((x) => x.i === i)!
+  expect(by(0)).toMatchObject({ s: 'done', p: 'soundcloud' })
+  expect(by(0).q).toMatch(/^OPUS \d+k$/)
+  expect(by(1)).toMatchObject({ s: 'done', p: 'youtube' })
+  expect(by(2).s).toBe('no-match')
 })

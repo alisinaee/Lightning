@@ -9,10 +9,39 @@ import type { YoutubeStatus } from '../../shared/youtube'
 /** Set once the updated yt-dlp is seen; cleared with the status cache after an update. */
 let updatedYtDlpSeen = false
 
+/**
+ * macOS runs the PyInstaller ONEDIR build (yt-dlp_macos.zip): a folder with the executable and its
+ * _internal files, already extracted. The single-file build unpacks Python and its libraries into a
+ * fresh temp folder on every run, and macOS then checks all of them again, about 15 s each time;
+ * the folder is checked once and starts in well under a second.
+ */
+export const MAC_ONEDIR_EXE = 'yt-dlp_macos'
+
+/** Where the updater puts a newer yt-dlp: a folder on macOS (the executable inside), a file elsewhere. */
+export function updatedYtDlpDir(): string {
+  const bin = join(youtubeDataDir(), 'bin')
+  return process.platform === 'darwin' ? join(bin, 'yt-dlp-macos') : bin
+}
+
+export function updatedYtDlpPath(): string {
+  const name =
+    process.platform === 'darwin'
+      ? MAC_ONEDIR_EXE
+      : process.platform === 'win32'
+        ? 'yt-dlp.exe'
+        : 'yt-dlp'
+  return join(updatedYtDlpDir(), name)
+}
+
 export function ytDlpExecutable(): string {
-  const name = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp'
+  const name =
+    process.platform === 'darwin'
+      ? MAC_ONEDIR_EXE
+      : process.platform === 'win32'
+        ? 'yt-dlp.exe'
+        : 'yt-dlp'
   // A newer yt-dlp fetched by the updater (see updater.ts) wins over the one shipped with the app.
-  const updated = join(youtubeDataDir(), 'bin', name)
+  const updated = updatedYtDlpPath()
   if (updatedYtDlpSeen || existsSync(updated)) {
     updatedYtDlpSeen = true
     return updated
@@ -181,7 +210,11 @@ export async function getYoutubeStatus(): Promise<YoutubeStatus> {
   }
 
   try {
-    const { code, stdout } = await runYtDlp(['--version'], 30_000)
+    // The first run of a new macOS folder build is checked by the system for up to a minute.
+    const { code, stdout } = await runYtDlp(
+      ['--version'],
+      process.platform === 'darwin' ? 120_000 : 30_000
+    )
     const version = code === 0 && stdout.trim() ? stdout.trim() : fallbackVersion
     cachedStatus = {
       binary: code === 0 || fallbackVersion !== undefined,
