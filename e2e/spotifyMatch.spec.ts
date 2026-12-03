@@ -565,7 +565,7 @@ test('an official upload with a 9 s intro on the artist channel is taken', () =>
   expect(pick(spotify, [official], 'normal')?.title).toBe(official.title)
 })
 
-test.describe('the Papapa playlist no-matches', () => {
+test.describe('real no-match cases: fan uploads, other versions, remixes', () => {
   const v = (id: string, title: string, channel: string, duration: number): MatchCandidate => ({
     id,
     title,

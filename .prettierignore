@@ -7,3 +7,5 @@ tsconfig.*.json
 test-results
 playwright-report
 vendor
+# Recorded API responses and pages: kept byte for byte as they were captured.
+e2e/fixtures/
