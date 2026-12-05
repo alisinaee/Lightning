@@ -11,7 +11,8 @@ export interface RowHandlers {
   click: (id: string, mode: 'only' | 'toggle' | 'range') => void
   select: (id: string, on: boolean) => void
   open: (id: string) => void
-  fix: (item: Item) => void
+  /** Paste a new link. `force`: the user vouches it's the same file (see refreshLinkOf). */
+  fix: (item: Item, force?: boolean) => void
   again: (item: Item) => void
   /** Cancel an unfinished download (confirmed first) */
   cancel: (item: Item) => void

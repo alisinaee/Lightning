@@ -56,3 +56,34 @@ export function retractBlock(block: HttpBlockState, position: number, blamed?: s
   block.bytesDownloaded = position
   return removed
 }
+
+function resetBlock(block: HttpBlockState): void {
+  block.status = 'pending'
+  block.bytesDownloaded = 0
+  block.bytesByInterface = {}
+  block.interfaceId = undefined
+}
+
+/** Empties every block that is partly in, plus the `completedCount` last finished blocks, so a
+ * forced new link writes the region where the old and new links meet again. Returns how many
+ * blocks were emptied. */
+export function rewindBlocks(blocks: HttpBlockState[], completedCount: number): number {
+  let reset = 0
+  for (const block of blocks) {
+    if (
+      block.status !== 'completed' &&
+      (block.bytesDownloaded > 0 || block.status === 'downloading')
+    ) {
+      resetBlock(block)
+      reset += 1
+    }
+  }
+  let remaining = Math.max(0, Math.floor(completedCount))
+  for (let i = blocks.length - 1; i >= 0 && remaining > 0; i -= 1) {
+    if (blocks[i].status !== 'completed') continue
+    resetBlock(blocks[i])
+    reset += 1
+    remaining -= 1
+  }
+  return reset
+}

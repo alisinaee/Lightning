@@ -205,7 +205,8 @@ const lightningApi = {
     invoke('chooseTorrentFiles', downloadId, selected),
   pauseDownload: (downloadId: string) => invoke('pauseDownload', downloadId),
   resumeDownload: (downloadId: string) => invoke('resumeDownload', downloadId),
-  relinkDownload: (downloadId: string, url: string) => invoke('relinkDownload', downloadId, url),
+  relinkDownload: (downloadId: string, url: string, options?: { force?: boolean }) =>
+    invoke('relinkDownload', downloadId, url, options),
   setDownloadNetwork: (downloadId: string, networkId: string, enabled: boolean) =>
     invoke('setDownloadNetwork', downloadId, networkId, enabled),
   cancelDownload: (downloadId: string) => invoke('cancelDownload', downloadId),

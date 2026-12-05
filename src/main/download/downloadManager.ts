@@ -64,6 +64,7 @@ import {
   webLink
 } from './downloadHelpers'
 import { HttpTransfer } from './httpTransfer'
+import { rewindBlocks } from './blockProgress'
 import { compareSamples, pickedStreams, splittable } from './httpHelpers'
 import {
   isCurrentManifest,
@@ -90,7 +91,6 @@ import {
   recomputeAggregates,
   updateSpeeds,
   updateTimeLeft,
-  type Transfer,
   type TransferHost,
   type HttpTransferTarget,
   type TorrentTransferTarget
@@ -148,7 +148,7 @@ interface RuntimeFields {
 
 interface HttpDownloadRuntime extends RuntimeFields, HttpTransferTarget {
   kind: 'http'
-  transfer: Transfer
+  transfer: HttpTransfer
 }
 
 interface TorrentDownloadRuntime extends RuntimeFields, TorrentTransferTarget {
@@ -166,6 +166,9 @@ function logBackgroundFailure(step: string, error: unknown): void {
 }
 
 /** How long after a download ends the manager waits to see whether the queue is really empty. */
+/** Finished blocks a forced new link downloads again, besides every block partly in: where the
+ * old link's bytes end and the new link's begin is where a wrong guess would show. */
+const FORCE_RELINK_REWIND_BLOCKS = 4
 const IDLE_CHECK_MS = 3000
 /** How long a download may have none of its networks connected before others are switched on. */
 const NO_NETWORK_GRACE_MS = 5000
@@ -1079,18 +1082,39 @@ export class DownloadManager {
 
   /** Gives a download whose link stopped working (a signed link ran out, say) a fresh link to the
    * same file, and resumes it from where it stopped. The file must be as big as before; whether
-   * its bytes are the same is checked before the new link is used (see adoptLink). */
-  async relink(id: string, url: string): Promise<void> {
+   * its bytes are the same is checked before the new link is used (see adoptLink).
+   * `force`: the user vouches it's the same file. The bytes aren't compared, the new link's
+   * ETag and date are taken, and the last blocks are downloaded again from it. A running or
+   * queued download is paused first. */
+  async relink(id: string, url: string, options?: { force?: boolean }): Promise<void> {
+    const force = options?.force === true
     const runtime = this.runtimes.get(id)
     if (runtime?.kind !== 'http') throw new Error(t('Only web downloads support replacing a link.'))
-    const { status, resumable } = runtime.state
-    if (status !== 'error' && status !== 'paused') {
+    const replaceable = (): boolean =>
+      runtime.state.status === 'error' || runtime.state.status === 'paused'
+    const pauseFirst =
+      force && (runtime.state.status === 'downloading' || runtime.state.status === 'queued')
+    if (!replaceable() && !pauseFirst) {
       throw new Error(t('Pause the download before replacing its link.'))
     }
-    if (resumable === false) throw new Error(t('This download can’t resume. Start it again.'))
-    // Sign-in details typed into the new link replace the saved ones; otherwise the saved ones carry on.
-    const { url: link, auth } = splitUrlCredentials(url)
-    await this.adoptLink(runtime, link, () => true, auth)
+    if (runtime.state.resumable === false) {
+      throw new Error(t('This download can’t resume. Start it again.'))
+    }
+    if (this.relinking.has(id)) throw new Error(t('A new link for this download is being checked.'))
+    this.relinking.add(id)
+    try {
+      if (pauseFirst) {
+        await this.pause(id)
+        if (!replaceable()) {
+          throw new Error(t('The download changed before its link could be replaced.'))
+        }
+      }
+      // Sign-in details typed into the new link replace the saved ones; otherwise the saved ones carry on.
+      const { url: link, auth } = splitUrlCredentials(url)
+      await this.adoptLink(runtime, link, replaceable, auth, force)
+    } finally {
+      this.relinking.delete(id)
+    }
     this.resume(id)
   }
 
@@ -1132,7 +1156,8 @@ export class DownloadManager {
     runtime: HttpDownloadRuntime,
     url: string,
     current: () => boolean,
-    auth?: StartHttpDownloadRequest['auth']
+    auth?: StartHttpDownloadRequest['auth'],
+    force = false
   ): Promise<string> {
     unsealInPlace(runtime.requestPayload)
     const payload = auth ? { ...runtime.requestPayload, auth } : runtime.requestPayload
@@ -1150,19 +1175,22 @@ export class DownloadManager {
       )
     }
     // An ETag or date from another link proves nothing about its bytes: two different files can
-    // share them, so they're compared now, before anything from the new link is written.
-    const verdict = await this.compareWithDisk(
-      runtime,
-      probe.finalUrl,
-      headersForLink(payload, probe.requestedUrl, probe.finalUrl)
-    )
-    if (verdict === 'different') {
-      throw new Error(
-        t('That link is to a different file: its bytes don’t match what’s downloaded.')
+    // share them, so they're compared now, before anything from the new link is written. A forced
+    // link skips this: the user vouched for it, and the last blocks are fetched again instead.
+    if (!force) {
+      const verdict = await this.compareWithDisk(
+        runtime,
+        probe.finalUrl,
+        headersForLink(payload, probe.requestedUrl, probe.finalUrl)
       )
-    }
-    if (verdict === 'unknown') {
-      throw new Error(t('Couldn’t check that link against what’s downloaded. Try again.'))
+      if (verdict === 'different') {
+        throw new Error(
+          t('That link is to a different file: its bytes don’t match what’s downloaded.')
+        )
+      }
+      if (verdict === 'unknown') {
+        throw new Error(t('Couldn’t check that link against what’s downloaded. Try again.'))
+      }
     }
     if (!current()) throw new Error(t('The download changed while its new link was checked.'))
     // The link given is the one asked for a fresh link next time.
@@ -1172,7 +1200,17 @@ export class DownloadManager {
     if (auth) runtime.requestPayload.auth = auth
     runtime.state.url = probe.finalUrl
     runtime.state.requestedUrl = requestedUrl
+    if (force) {
+      runtime.requestPayload.etag = probe.etag
+      runtime.requestPayload.lastModified = probe.lastModified
+      runtime.transfer.resetAcceptedVersion()
+      if (splittable(runtime.requestPayload)) {
+        rewindBlocks(runtime.blocks, FORCE_RELINK_REWIND_BLOCKS)
+        recomputeAggregates(runtime.state, runtime.blocks)
+      }
+    }
     await this.persistNow(runtime)
+    if (force) this.pushUpdate(runtime)
     return probe.finalUrl
   }
 

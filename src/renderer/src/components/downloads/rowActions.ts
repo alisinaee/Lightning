@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   ArrowClockwise as RotateCw,
+  ArrowsClockwise,
   Trash as Trash2,
   X
 } from '@phosphor-icons/react'
@@ -59,6 +60,17 @@ export function primaryActionOf(
 /** Whether the row offers Fix link: a stopped download whose link is refused. */
 export function fixLinkOf(item: Item, info: RowInfo): boolean {
   return !isFinished(item) && item.status === 'error' && info.status === 'attention'
+}
+
+/** Whether the row offers Refresh link (forced): an unfinished web download that can resume, running,
+ * waiting, paused, or stopped with something already in. The user gives a new link to the same file;
+ * Lightning doesn't compare bytes, it downloads the last blocks again. */
+export function refreshLinkOf(item: Item): boolean {
+  if (isFinished(item) || item.kind !== 'http' || item.resumable === false) return false
+  if (item.status === 'downloading' || item.status === 'queued' || item.status === 'paused') {
+    return true
+  }
+  return item.status === 'error' && item.bytesDownloaded > 0
 }
 
 /**
@@ -118,6 +130,14 @@ export function buildDownloadActions({
   }
   if (fixLink) {
     menu.push({ id: 'fix', label: t('Fix link'), icon: Link2, run: () => handlers.fix(item) })
+  }
+  if (refreshLinkOf(item)) {
+    menu.push({
+      id: 'refresh-link',
+      label: t('Refresh link (forced)…'),
+      icon: ArrowsClockwise,
+      run: () => handlers.fix(item, true)
+    })
   }
   menu.push({
     id: 'copy',

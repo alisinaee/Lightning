@@ -138,8 +138,10 @@ export interface IpcContract {
   chooseTorrentFiles: { args: [id: string, selected: number[]]; result: void }
   pauseDownload: { args: [id: string]; result: void }
   resumeDownload: { args: [id: string]; result: void }
-  /** A fresh link to the same file, for a download whose link stopped working; it resumes. */
-  relinkDownload: { args: [id: string, url: string]; result: void }
+  /** A fresh link to the same file, for a download whose link stopped working; it resumes.
+   * `force`: no byte check against disk; the new link's ETag and date are taken and the last
+   * blocks are downloaded again. A running or queued download is paused first. */
+  relinkDownload: { args: [id: string, url: string, options?: { force?: boolean }]; result: void }
   setDownloadNetwork: { args: [id: string, networkId: string, enabled: boolean]; result: void }
   cancelDownload: { args: [id: string]; result: void }
   /** Removes a download, cancelling one under way. A finished one's file stays, unless

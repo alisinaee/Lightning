@@ -344,6 +344,11 @@ export class HttpTransfer implements Transfer {
     this.servedLinks.clear()
   }
 
+  /** After a forced new link: only the version that link reported is accepted from now on. */
+  resetAcceptedVersion(): void {
+    this.acceptedVersions = [requestedVersion(this.runtime.requestPayload)]
+  }
+
   systemResumed(now: number): void {
     for (const traffic of this.traffic.values()) traffic.aliveAt = now
     for (const self of this.chunkRuntimes.values()) {

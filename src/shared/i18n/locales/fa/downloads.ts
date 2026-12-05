@@ -323,5 +323,12 @@ export default {
     'این لینک برای فایل دیگری است: بایت‌های آن با آنچه دانلود شده یکی نیست.',
   'Couldn’t check that link against what’s downloaded. Try again.':
     'این لینک با آنچه دانلود شده مقایسه نشد. دوباره امتحان کنید.',
-  'The download changed while its new link was checked.': 'دانلود هنگام بررسی لینک جدید تغییر کرد.'
+  'The download changed while its new link was checked.': 'دانلود هنگام بررسی لینک جدید تغییر کرد.',
+  'A new link for this download is being checked.': 'پیوند جدیدی برای این دانلود در حال بررسی است.',
+  'The download changed before its link could be replaced.':
+    'دانلود پیش از جایگزینی پیوندش تغییر کرد.',
+  'Refresh link (forced)…': 'نوسازی پیوند (اجباری)…',
+  'Refresh link (forced)': 'نوسازی پیوند (اجباری)',
+  'Paste a new link to {name}. Lightning won’t compare it with what’s downloaded: it downloads the last few blocks again from the new link and carries on. Use this only if you’re sure the link is to the same file.':
+    'پیوند جدیدی برای {name} جای‌گذاری کنید. Lightning آن را با آنچه دانلود شده مقایسه نمی‌کند: چند بلوک آخر را دوباره از پیوند جدید دانلود می‌کند و ادامه می‌دهد. فقط وقتی از این استفاده کنید که مطمئنید پیوند به همان فایل است.'
 } satisfies Dict

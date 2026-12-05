@@ -84,7 +84,17 @@ the commits that were skipped on purpose with the reason.
 
 ## Status
 
-- Last upstream commit reviewed: `38680b3` (Plexo `main`, 2026-11-25)
+- Last upstream commit reviewed: `0b86955` (Plexo `main`, 2026-11-30)
+- Reviewed on 2026-12-05. Ported by hand at the user's request: `d08f945` (Refresh link (forced):
+  no byte check, takes the new link's ETag and date, downloads partial blocks and the last 4
+  finished ones again, pauses a running download first). Ours differs: the action is in the row
+  menu (`refreshLinkOf` in `rowActions.ts`), the Fix link dialog keeps "Continue download", strings
+  are translated, and sign-in typed into the link still carries over. Skipped: `eff2c2c` (CI and a
+  torrent folder-tree test we don't have), `b777a06`, `32021a6`, `bd6618a`, `33e67dd`, `0b86955`
+  (Plexo 1.0 welcome, update button redesign, release, README: their product). Bundled cores
+  checked the same day: yt-dlp `2026.11.23` and tdl `v0.20.4` are the latest releases; the Spotify
+  web-player TOTP secret is still version 61 (matches `src/main/spotify/webPlayerKeys.ts`).
+- Previously reviewed: `38680b3` (Plexo `main`, 2026-11-25)
 - Synced on 2026-11-26: cherry-picked `399a395` (keep Retry-After out of probe test); ported by
   hand `79fe5d1` + `38680b3` (pasted .torrent path with quotes or forward slashes; no .nzb) and
   `9451db6` (Electron security advisories: we went to `^44.11.6`). Skipped: `e48f0ca` (Windows

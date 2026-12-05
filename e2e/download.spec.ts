@@ -1,4 +1,4 @@
-import { BLOCK, expect, LAN_ADDRESS, test } from './fixtures'
+import { BLOCK, expect, expectHttp, LAN_ADDRESS, test } from './fixtures'
 
 // A. Downloads that should simply work. Every test also runs the automatic checks in
 // fixtures.ts: completed ⇒ the file's SHA-256 matches the source, nothing stray left behind.
@@ -343,5 +343,82 @@ test.describe('edge cases', () => {
     for (let index = 0; index < 3; index++) {
       await expect.poll(() => status(index), { timeout: 20_000 }).toBe('completed')
     }
+  })
+
+  test('a forced new link carries on after status 400 and downloads the boundary blocks again', async ({
+    lightning,
+    serve
+  }) => {
+    const SIZE = 16 * BLOCK
+    const origin = await serve({ size: SIZE, seed: 11, etag: '"old-etag"' })
+    const held = origin.hold(8 * BLOCK)
+    const id = await lightning.start(origin.url(), origin.sha256, { connections: 2 })
+    await held
+    origin.setRule(() => ({ status: 400 }))
+    origin.release()
+
+    const failed = expectHttp(
+      await lightning.waitUntil((state) => state.status === 'error', 30_000)
+    )
+    expect(failed.error).toMatch(/status 400/)
+    const kept = failed.bytesDownloaded
+    expect(kept).toBeGreaterThanOrEqual(8 * BLOCK)
+
+    // Spoil bytes in the last finished block on disk: a plain Fix link would refuse the new link,
+    // and without the rewind the finished file's SHA-256 check would fail.
+    const { open } = await import('node:fs/promises')
+    const completedBlocks = failed.blocks!.filter((b) => b.status === 'completed')
+    const lastCompleted = completedBlocks.at(-1)!
+    const handle = await open(`${failed.destinationPath}.lightning`, 'r+')
+    try {
+      await handle.write(Buffer.alloc(128, 0xff), 0, 128, lastCompleted.rangeStart)
+    } finally {
+      await handle.close()
+    }
+
+    // Forced still refuses a file of another size.
+    const other = await serve({ size: 8 * BLOCK, seed: 12 })
+    await expect(lightning.api.relinkDownload(id, other.url(), { force: true })).rejects.toThrow(
+      /different file/
+    )
+
+    const fresh = await serve({ size: SIZE, seed: 11, etag: '"new-etag"' })
+    const page = lightning.page
+    await page
+      .getByRole('button', { name: `Open ${failed.fileName}`, exact: true })
+      .click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Refresh link (forced)…' }).click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Refresh link (forced)', { exact: true })).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'New link' }).fill(fresh.url())
+    await dialog.getByRole('button', { name: 'Continue download', exact: true }).click()
+
+    await lightning.waitForHttpStatus('completed', 30_000)
+    const fetched = fresh.chunkRequests().reduce((sum, entry) => sum + entry.bytesSent, 0)
+    expect(fetched).toBeLessThan(SIZE)
+    expect(fetched).toBeGreaterThanOrEqual(
+      SIZE - kept + Math.min(4, completedBlocks.length) * BLOCK
+    )
+  })
+
+  test('a forced new link works on a paused download whose ETag changed', async ({
+    lightning,
+    serve
+  }) => {
+    const SIZE = 16 * BLOCK
+    const origin = await serve({ size: SIZE, seed: 21, etag: '"v1"' })
+    const held = origin.hold(6 * BLOCK)
+    const id = await lightning.start(origin.url(), origin.sha256, { connections: 2 })
+    await held
+    await lightning.api.pauseDownload(id)
+    origin.release()
+    await lightning.waitForHttpStatus('paused')
+
+    const fresh = await serve({ size: SIZE, seed: 21, etag: '"v2"' })
+    await lightning.api.relinkDownload(id, fresh.url(), { force: true })
+    await lightning.waitForHttpStatus('completed', 30_000)
+    const fetched = fresh.chunkRequests().reduce((sum, entry) => sum + entry.bytesSent, 0)
+    expect(fetched).toBeLessThan(SIZE)
   })
 })

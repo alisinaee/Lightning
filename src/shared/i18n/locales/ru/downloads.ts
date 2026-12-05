@@ -404,5 +404,13 @@ export default {
   'Couldn’t check that link against what’s downloaded. Try again.':
     'Не удалось сверить ссылку со скачанным. Попробуйте ещё раз.',
   'The download changed while its new link was checked.':
-    'Загрузка изменилась, пока проверялась новая ссылка.'
+    'Загрузка изменилась, пока проверялась новая ссылка.',
+  'A new link for this download is being checked.':
+    'Новая ссылка для этой загрузки уже проверяется.',
+  'The download changed before its link could be replaced.':
+    'Загрузка изменилась до того, как удалось заменить ссылку.',
+  'Refresh link (forced)…': 'Обновить ссылку (принудительно)…',
+  'Refresh link (forced)': 'Обновить ссылку (принудительно)',
+  'Paste a new link to {name}. Lightning won’t compare it with what’s downloaded: it downloads the last few blocks again from the new link and carries on. Use this only if you’re sure the link is to the same file.':
+    'Вставьте новую ссылку на {name}. Lightning не будет сравнивать её с уже загруженным: последние несколько блоков загрузятся заново по новой ссылке, и загрузка продолжится. Используйте это, только если уверены, что ссылка ведёт на тот же файл.'
 } satisfies Dict

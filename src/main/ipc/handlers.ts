@@ -692,10 +692,11 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
     manager.resume(id)
   })
 
-  handle('relinkDownload', async (_event, id, url) => {
+  handle('relinkDownload', async (_event, id, url, options) => {
     if (typeof url !== 'string') throw new Error('The link must be text.')
-    log.info('action', 'fix link', { id, url: redactUrl(url) })
-    return manager.relink(id, url)
+    const force = options?.force === true
+    log.info('action', force ? 'refresh link (forced)' : 'fix link', { id, url: redactUrl(url) })
+    return manager.relink(id, url, force ? { force } : undefined)
   })
 
   handle('setDownloadNetwork', async (_event, id, networkId, enabled) => {

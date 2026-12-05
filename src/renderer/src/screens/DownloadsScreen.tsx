@@ -106,7 +106,7 @@ export function DownloadsScreen({
   const selected = useAppStore((store) => store.selectedDownloads)
   const setSelected = useAppStore((store) => store.setSelectedDownloads)
   const groupUi = useAppStore((store) => store.groupUi)
-  const [fixing, setFixing] = useState<DownloadState | null>(null)
+  const [fixing, setFixing] = useState<{ download: DownloadState; force: boolean } | null>(null)
   const [confirmation, setConfirmation] = useState<{
     kind: 'cancel' | 'trash' | 'remove' | 'again'
     ids: string[]
@@ -300,8 +300,8 @@ export function DownloadsScreen({
       },
       select: selectRow,
       open: openRow,
-      fix: (item) => {
-        if (!isFinished(item)) setFixing(item)
+      fix: (item, force = false) => {
+        if (!isFinished(item)) setFixing({ download: item, force })
       },
       again: (item) => setConfirmation({ kind: 'again', ids: [item.id] }),
       cancel: (item) =>
@@ -769,7 +769,11 @@ export function DownloadsScreen({
           </TableBoundary>
         )}
       </div>
-      <FixLinkDialog download={fixing} onClose={() => setFixing(null)} />
+      <FixLinkDialog
+        download={fixing?.download ?? null}
+        force={fixing?.force}
+        onClose={() => setFixing(null)}
+      />
       {limitsDialog}
 
       <AlertDialog
