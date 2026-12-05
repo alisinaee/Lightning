@@ -10,6 +10,46 @@
 
   root.LightningChangelog = [
     {
+      version: 'v1.0.0-rc.60',
+      items: [
+        {
+          kind: 'new',
+          title: 'Spotify',
+          text: 'A Spotify section next to Downloads, Telegram and YouTube. Paste a track, album or playlist link (5,000+ tracks work): each track is found on YouTube or SoundCloud, downloaded, checked and tagged with title, artists, album, number and cover.'
+        },
+        {
+          kind: 'new',
+          title: 'Spotify formats, duplicates and your own sources',
+          text: 'Pick Original (Opus), M4A or MP3 per download. Tracks already in the folder are skipped unless you ask again. Lossless sources you own (your server, a tool you installed, your music library) give FLAC or ALAC, with honest Lossless and Hi-Res labels.'
+        },
+        {
+          kind: 'new',
+          title: 'Spotify and TikTok in the extension',
+          text: 'On open.spotify.com, a Download with Lightning button and tick boxes on track rows. TikTok videos work in select mode. The popup is redesigned to match the app, in English, Persian and Russian.'
+        },
+        {
+          kind: 'new',
+          title: 'Refresh link (forced)',
+          text: 'Right-click an unfinished download to give it a new link to the same file without the byte check. Lightning downloads the last few blocks again from the new link and carries on.'
+        },
+        {
+          kind: 'improved',
+          title: 'More Spotify tracks matched',
+          text: 'Better title matching (Persian spellings, accents, intros, fan uploads), a version of another length when nothing else fits, Try again for no-match tracks, and Use my own link… to paste a YouTube or SoundCloud link for any track.'
+        },
+        {
+          kind: 'faster',
+          title: 'yt-dlp starts in a moment',
+          text: 'macOS uses yt-dlp’s one-folder build: it starts in about 0.2 s instead of about 16 s, and track searches take about 1 s each.'
+        },
+        {
+          kind: 'fixed',
+          title: 'No more waiting on a keychain prompt',
+          text: 'The window opens right away; the keychain is read only when a saved key is used.'
+        }
+      ]
+    },
+    {
       version: 'v1.0.0-rc.46',
       items: [
         {
