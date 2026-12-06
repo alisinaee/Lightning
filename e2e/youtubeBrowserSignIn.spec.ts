@@ -1,7 +1,7 @@
 import { request } from 'node:http'
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, test } from './fixtures'
 
 // A YouTube download that stops for want of a sign-in asks the browser extension for fresh
@@ -57,6 +57,12 @@ echo "ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm you're not a bot. Use --c
 exit 1
 `
 
+/** Where the app looks for an updated yt-dlp (see ytDlpExecutable): a folder on macOS. */
+const fakeYtDlpPath = (dataDir: string): string =>
+  process.platform === 'darwin'
+    ? join(dataDir, 'youtube', 'bin', 'yt-dlp-macos', 'yt-dlp_macos')
+    : join(dataDir, 'youtube', 'bin', 'yt-dlp')
+
 const cookie = (domain: string, value: string): Record<string, unknown> => ({
   domain,
   path: '/',
@@ -74,8 +80,8 @@ test.describe('fresh YouTube sign-in from the browser extension', () => {
     await expect.poll(async () => (await lightning.api.getIntegration()).port).not.toBeNull()
     const { port, key } = await lightning.api.getIntegration()
     const dataDir = await lightning.evaluateMain(({ app }) => app.getPath('userData'), null)
-    await mkdir(join(dataDir, 'youtube', 'bin'), { recursive: true })
-    const fake = join(dataDir, 'youtube', 'bin', 'yt-dlp')
+    const fake = fakeYtDlpPath(dataDir)
+    await mkdir(dirname(fake), { recursive: true })
     await writeFile(fake, FAKE_YT_DLP)
     await chmod(fake, 0o755)
     const folder = await mkdtemp(join(tmpdir(), 'lightning-signin-'))
@@ -131,8 +137,8 @@ test.describe('fresh YouTube sign-in from the browser extension', () => {
     await expect.poll(async () => (await lightning.api.getIntegration()).port).not.toBeNull()
     const { port, key } = await lightning.api.getIntegration()
     const dataDir = await lightning.evaluateMain(({ app }) => app.getPath('userData'), null)
-    await mkdir(join(dataDir, 'youtube', 'bin'), { recursive: true })
-    const fake = join(dataDir, 'youtube', 'bin', 'yt-dlp')
+    const fake = fakeYtDlpPath(dataDir)
+    await mkdir(dirname(fake), { recursive: true })
     await writeFile(fake, FAKE_YT_DLP)
     await chmod(fake, 0o755)
     const folder = await mkdtemp(join(tmpdir(), 'lightning-signin-'))
