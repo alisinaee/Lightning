@@ -461,15 +461,17 @@ app.on('before-quit', (event) => {
     telegram?.dispose(),
     youtube?.dispose(),
     spotify?.dispose()
-  ]).finally(() => {
-    clearTimeout(forceQuitTimeout)
-    quitAfterSuspending = true
-    log.info('app', 'quit')
-    // Everything is saved: a Lightning opened while this one is still closing down (Quit, then
-    // the Dock at once, or macOS's Quit & Reopen) may start, instead of finding the lock held
-    // and leaving without a window.
-    exitForSure()
-  })
+  ])
+    .catch((error) => log.warn('app', 'quit: a save failed', error))
+    .finally(() => {
+      clearTimeout(forceQuitTimeout)
+      quitAfterSuspending = true
+      log.info('app', 'quit')
+      // Everything is saved: a Lightning opened while this one is still closing down (Quit, then
+      // the Dock at once, or macOS's Quit & Reopen) may start, instead of finding the lock held
+      // and leaving without a window.
+      exitForSure()
+    })
 })
 
 app.on('window-all-closed', () => {

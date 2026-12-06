@@ -624,21 +624,31 @@ export class DownloadManager {
 
     await Promise.all(
       kept.map(async (runtime) => {
-        if (runtime.state.status === 'completed' && runtime.publicationIdentity) {
-          const published = await stat(runtime.state.destinationPath).catch(() => null)
-          if (
-            published?.dev === runtime.publicationIdentity.dev &&
-            published.ino === runtime.publicationIdentity.ino
-          ) {
-            await runtime.file.discardLeftover().catch(() => {})
-          }
+        // One broken saved download (a missing .torrent, say) must not stop the rest, or every
+        // launch would fail the same way.
+        try {
+          await this.settleRestored(runtime)
+        } catch (error) {
+          log.error('download', `restore failed ${runtime.state.fileName}`, error)
         }
-        this.runtimes.set(runtime.state.id, runtime)
-        // Finished before the relaunch (or found to be): history keeps it from here.
-        if (runtime.state.status === 'completed') await this.moveToHistory(runtime)
-        else await this.persistNow(runtime)
       })
     )
+  }
+
+  private async settleRestored(runtime: DownloadRuntime): Promise<void> {
+    if (runtime.state.status === 'completed' && runtime.publicationIdentity) {
+      const published = await stat(runtime.state.destinationPath).catch(() => null)
+      if (
+        published?.dev === runtime.publicationIdentity.dev &&
+        published.ino === runtime.publicationIdentity.ino
+      ) {
+        await runtime.file.discardLeftover().catch(() => {})
+      }
+    }
+    this.runtimes.set(runtime.state.id, runtime)
+    // Finished before the relaunch (or found to be): history keeps it from here.
+    if (runtime.state.status === 'completed') await this.moveToHistory(runtime)
+    else await this.persistNow(runtime)
   }
 
   /** A finished download leaves the list of running ones for history, with its work units: a
@@ -901,8 +911,14 @@ export class DownloadManager {
         torrent.files.map((file) => file.path)
       )
       const destinationPath = file.path
-      await ensureDirectory(this.downloadDir(id))
-      await writeFile(this.torrentFilePath(id), torrentFile)
+      try {
+        await ensureDirectory(this.downloadDir(id))
+        await writeFile(this.torrentFilePath(id), torrentFile)
+      } catch (error) {
+        // The name was claimed in the user's folder: give it back.
+        await file.discard().catch(() => {})
+        throw error
+      }
       const state: TorrentDownloadState = {
         id,
         kind: 'torrent',

@@ -18,7 +18,14 @@ const FILE_EXTENSIONS = new Set(
 )
 
 function isFileLink(url: URL): boolean {
-  const name = decodeURIComponent(url.pathname.split('/').pop() ?? '').toLowerCase()
+  const last = url.pathname.split('/').pop() ?? ''
+  let name: string
+  try {
+    name = decodeURIComponent(last).toLowerCase()
+  } catch {
+    // A stray "%" (say "/sale/50%off") is not an escape: one such link must not fail the scan.
+    name = last.toLowerCase()
+  }
   const dot = name.lastIndexOf('.')
   if (dot < 0) return false
   const extension = name.slice(dot + 1)

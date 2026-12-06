@@ -482,8 +482,19 @@ export function fetchRange(
             return
           }
           const chunks: Buffer[] = []
+          // A server that ignores the range's end would send the rest of the file: stop it at the
+          // sample's size instead of holding it all in memory.
+          const expected = end - start + 1
+          let received = 0
           res.setTimeout(stallTimeoutMs(), () => req.destroy(new Error('Sample request stalled')))
-          res.on('data', (chunk: Buffer) => chunks.push(chunk))
+          res.on('data', (chunk: Buffer) => {
+            received += chunk.length
+            if (received > expected) {
+              req.destroy(new Error('Sample response longer than its range'))
+              return
+            }
+            chunks.push(chunk)
+          })
           res.on('error', reject)
           res.on('end', () =>
             resolve({ body: Buffer.concat(chunks), version: versionOf(res, served) })

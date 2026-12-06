@@ -534,7 +534,10 @@ export class SpotifyJobManager {
     const wait = Math.max(0, STATE_WRITE_MS - (this.now() - job.lastStateWrite))
     job.stateTimer = setTimeout(() => {
       job.stateTimer = undefined
-      void this.flushState(job).catch(() => {})
+      // A failed write keeps the state dirty: try again later, or the last states are lost.
+      void this.flushState(job).catch(() => {
+        if (!job.removed) this.markStateDirty(job)
+      })
     }, wait)
     job.stateTimer.unref?.()
   }
@@ -558,7 +561,7 @@ export class SpotifyJobManager {
     if (this.jobsTimer) return
     this.jobsTimer = setTimeout(() => {
       this.jobsTimer = undefined
-      void this.saveJobs().catch(() => {})
+      void this.saveJobs().catch(() => this.scheduleJobsWrite())
     }, JOBS_WRITE_MS)
     this.jobsTimer.unref?.()
   }

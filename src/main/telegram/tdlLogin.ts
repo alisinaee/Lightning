@@ -222,7 +222,10 @@ export class TdlLogin {
     session.finished = true
     if (code === 0) {
       const account = session.phone ? mask(session.phone) || 'Telegram account' : 'Telegram account'
-      void writeAccount(account).then(() => session.emit({ type: 'done', account }))
+      // tdl has signed in either way: a failed write only loses the account's display name.
+      void writeAccount(account)
+        .catch((error) => log.warn('telegram', 'could not save the account name', error))
+        .finally(() => session.emit({ type: 'done', account }))
       log.info('telegram', 'login finished')
     } else {
       session.emit({ type: 'error', message: failureReason(session.buffer) })
