@@ -247,8 +247,11 @@ async function callApp(path, payload, retried = false) {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10000)
     })
-  } catch {
+  } catch (error) {
     cachedPort = null
+    // Timed out: the app may already have taken it (a video probe can be slow), and a second send
+    // would add it twice.
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return { result: 'error' }
     return retried ? { result: 'down' } : callApp(path, payload, true)
   }
   if (response.status === 401) {
@@ -276,7 +279,8 @@ async function checkKey(retried = false) {
   if (!port) return 'down'
   try {
     const response = await fetch(`http://127.0.0.1:${port}/v1/auth`, {
-      headers: { Authorization: `Bearer ${key}` }
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(5000)
     })
     if (response.status === 401) return !retried && (await repair(key)) ? checkKey(true) : 'key'
     return response.ok ? 'ok' : 'error'

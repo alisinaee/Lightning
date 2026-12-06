@@ -46,10 +46,15 @@ export function splitUrlCredentials(link: string): { url: string; auth?: Request
     const parsed = new URL(link.trim())
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return { url: link }
     if (!parsed.username && !parsed.password) return { url: link }
-    const auth = {
-      user: decodeURIComponent(parsed.username),
-      pass: decodeURIComponent(parsed.password)
+    // A lone "%" in a password is not an escape: keep it as typed rather than leave it in the link.
+    const decode = (text: string): string => {
+      try {
+        return decodeURIComponent(text)
+      } catch {
+        return text
+      }
     }
+    const auth = { user: decode(parsed.username), pass: decode(parsed.password) }
     parsed.username = ''
     parsed.password = ''
     return { url: parsed.href, auth }
@@ -143,11 +148,13 @@ export function parseNetscapeCookies(text: string, link: string, now = Date.now(
     else if (line.startsWith('#')) continue
     const fields = line.split('\t')
     if (fields.length < 7) continue
-    const [domain, , path, secure, expires, name, ...rest] = fields
+    const [domain, includeSubdomains, path, secure, expires, name, ...rest] = fields
     const value = rest.join('\t')
     const bare = domain.replace(/^\./, '').toLowerCase()
     const host = url.hostname.toLowerCase()
-    if (host !== bare && !host.endsWith(`.${bare}`)) continue
+    // A host-only cookie (flag FALSE, no leading dot) goes to its own host, as a browser sends it.
+    const subdomains = includeSubdomains.toUpperCase() === 'TRUE' || domain.startsWith('.')
+    if (host !== bare && !(subdomains && host.endsWith(`.${bare}`))) continue
     if (!url.pathname.startsWith(path || '/')) continue
     if (secure.toUpperCase() === 'TRUE' && url.protocol !== 'https:') continue
     const expiry = Number(expires)

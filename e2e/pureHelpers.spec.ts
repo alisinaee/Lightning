@@ -286,3 +286,9 @@ test('sanitizeSchedule keeps well-formed windows only', () => {
   })
   expect(sanitizeSchedule(5)).toEqual({ enabled: false, rules: [] })
 })
+
+test('a host-only cookie is not sent to subdomains', () => {
+  const file = 'example.com\tFALSE\t/\tFALSE\t0\tsession\tabc'
+  expect(parseNetscapeCookies(file, 'https://example.com/a.zip')).toBe('session=abc')
+  expect(parseNetscapeCookies(file, 'https://dl.example.com/a.zip')).toBe('')
+})

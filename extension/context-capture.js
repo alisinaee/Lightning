@@ -2,10 +2,11 @@
 // right-clicked and, when the extension asks, returns the links of the group that element belongs to
 // (for example the list a "copy links" button sits on). It reads nothing until asked.
 ;(() => {
-  if (window.__lightningContext) return
-  window.__lightningContext = true
-
   const api = typeof browser !== 'undefined' ? browser : chrome
+  // A copy left over from before an extension reload has lost its connection (no runtime id):
+  // it must not keep the fresh copy from starting.
+  if (window.__lightningContext?.alive?.()) return
+  window.__lightningContext = { alive: () => !!api.runtime?.id }
   let lastTarget = null
 
   document.addEventListener(
