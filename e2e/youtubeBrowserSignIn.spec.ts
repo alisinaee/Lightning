@@ -47,7 +47,7 @@ function call(
 /** A stand-in yt-dlp: it succeeds only with a cookies file holding FRESH, and otherwise fails the way
  * YouTube's bot check does. The app prefers a yt-dlp in its data folder over the bundled one. */
 const FAKE_YT_DLP = `#!/bin/sh
-for a in "$@"; do [ "$a" = "--version" ] && { echo 2026.11.23; exit 0; }; done
+for a in "$@"; do [ "$a" = "--version" ] && { echo 2026.12.06; exit 0; }; done
 prev=""
 for a in "$@"; do
   if [ "$prev" = "--cookies" ] && grep -q FRESH "$a" 2>/dev/null; then echo done; exit 0; fi

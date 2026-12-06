@@ -31,7 +31,7 @@ test.describe('YouTube screen UI & yt-dlp', () => {
       return await window.lightning.youtubeStatus()
     })
     expect(status.binary).toBe(true)
-    expect(status.version).toBe('2026.11.23')
+    expect(status.version).toBe('2026.12.06')
     expect(status.ffmpeg).toBe(true)
 
     const youtubeBtn = page.getByRole('tab', { name: /^YouTube/ })

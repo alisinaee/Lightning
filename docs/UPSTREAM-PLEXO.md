@@ -84,7 +84,11 @@ the commits that were skipped on purpose with the reason.
 
 ## Status
 
-- Last upstream commit reviewed: `0b86955` (Plexo `main`, 2026-11-30)
+- Last upstream commit reviewed: `369c0a8` (Plexo `main`, 2026-12-05)
+- Reviewed on 2026-12-06. Nothing to port: `369c0a8` is Plexo's landing page (their product).
+  Bundled cores: yt-dlp moved to `2026.12.06`; tdl `v0.20.4` is still the latest release; the
+  Spotify web-player TOTP secret is still version 61.
+- Previously reviewed: `0b86955` (Plexo `main`, 2026-11-30)
 - Reviewed on 2026-12-05. Ported by hand at the user's request: `d08f945` (Refresh link (forced):
   no byte check, takes the new link's ETag and date, downloads partial blocks and the last 4
   finished ones again, pauses a running download first). Ours differs: the action is in the row

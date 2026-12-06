@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const YT_DLP_VERSION = '2026.11.23'
+export const YT_DLP_VERSION = '2026.12.06'
 const BASE = `https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}`
 const ASSETS = {
   // macOS gets the ONEDIR build (a folder), which starts in well under a second; the single file
