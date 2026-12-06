@@ -289,6 +289,17 @@ interface AppStore {
 }
 
 // Settings saved by the main process, read once before the first paint (see InitialState).
+// Finished ids, built once per history list: every progress push checks it.
+const historyIdCache = new WeakMap<FinishedDownload[], Set<string>>()
+function historyIds(history: FinishedDownload[]): Set<string> {
+  let ids = historyIdCache.get(history)
+  if (!ids) {
+    ids = new Set(history.map((entry) => entry.id))
+    historyIdCache.set(history, ids)
+  }
+  return ids
+}
+
 const initial = window.lightning.initialState
 
 /** Every setting changes optimistically: the store is updated first so the UI feels instant,
@@ -489,7 +500,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   receiveDownloadUpdate: (update) => {
     const { downloads, history } = get()
     // Finished already: an update that arrives late mustn't bring it back.
-    if (history.some((entry) => entry.id === update.state.id)) return
+    if (historyIds(history).has(update.state.id)) return
     const previous = downloads[update.state.id] ?? null
     const download = applyDownloadUpdate(previous, update)
     if (!download || download === previous) return

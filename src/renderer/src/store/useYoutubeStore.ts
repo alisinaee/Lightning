@@ -252,12 +252,14 @@ export const useYoutubeStore = create<YoutubeStore>((set, get) => ({
   },
   loadJobs: async () => {
     try {
-      const list = await window.lightning.youtubeListJobs()
-      const listed = new Set(list.map((job) => job.id))
+      const all = await window.lightning.youtubeListJobs()
+      const listed = new Set(all.map((job) => job.id))
+      // A job being removed is still listed until main finishes: keep it hidden until then.
+      const list = all.filter((job) => !removed.has(job.id))
       for (const id of removed) if (!listed.has(id)) removed.delete(id)
       set((state) => ({
         jobs: Object.fromEntries(list.map((job) => [job.id, job])),
-        selected: pruneTo(state.selected, listed)
+        selected: pruneTo(state.selected, new Set(list.map((job) => job.id)))
       }))
     } catch {
       // not available yet
