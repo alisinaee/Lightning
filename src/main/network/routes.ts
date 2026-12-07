@@ -254,7 +254,7 @@ async function connectThroughProxy(
  * socket in TLS before that point, so a route whose TLS handshake never finishes is given up on
  * just like one that never connects.
  */
-async function connectOnInterface(
+export async function connectOnInterface(
   iface: NetworkInterfaceInfo,
   host: string,
   port: number,

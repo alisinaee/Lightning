@@ -210,6 +210,11 @@ export class DownloadManager {
     addFinishedSource(() => this.removeMissingFinished())
   }
 
+  /** Each network's own settings (switched off, proxy), as last saved. */
+  get networkChoices(): NetworkPreferences {
+    return this.networkPreferences
+  }
+
   /** Takes up what the user set: how many run at once, and the limits. One running past a
    * lowered count is left to finish; a raised one starts the next ones in the queue. */
   applySettings(settings: AppSettings): void {

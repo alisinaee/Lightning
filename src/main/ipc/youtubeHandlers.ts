@@ -12,7 +12,8 @@ import type { ResolvedPrefs } from '../../shared/types'
 import { isVideoSiteUrl, isYoutubeUrl, type YoutubeJob } from '../../shared/youtube'
 import { sanitizeExtras } from '../../shared/requestHeaders'
 import { loadSettings, prefsOf } from '../settings'
-import { getYoutubeStatus, proxyArg, youtubeDataDir } from '../youtube/binary'
+import { getYoutubeStatus, youtubeDataDir } from '../youtube/binary'
+import { relayProxy } from '../network/relayClients'
 import { loadYoutubeOptions, saveYoutubeOptions } from '../youtube/options'
 import { savedCookiesPath, sanitizeCookies, signInArgs, writeCookiesFile } from '../youtube/cookies'
 import { installedBrowsers } from '../youtube/browsers'
@@ -168,8 +169,7 @@ export async function registerYoutubeHandlers(
   handle('youtubeStatus', async () => getYoutubeStatus())
 
   handle('youtubeProbe', async (_event, url, offerId) => {
-    const currentPreferences = await prefs()
-    const proxy = proxyArg(currentPreferences)
+    const proxy = await relayProxy('youtube')
     // A browser offer probes with the cookies and page it came with (they stay with the offer).
     const offer = offerId ? offers.get(offerId) : undefined
     const extras: ProbeExtras | undefined = offer

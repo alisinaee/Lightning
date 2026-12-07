@@ -63,3 +63,19 @@ export function withVpnLayer(
   if (useVpn || connectionIds.length === 0) return [...connectionIds, ...tunnels]
   return connectionIds
 }
+
+/** The networks the relay for yt-dlp, tdl and Spotify uses (see main/network/relay.ts), best
+ * first: the VPN tunnels while "Use VPN" is on, then the connections switched on in the Networks
+ * menu. The same rules as a new download: every connection when all are switched off, and the
+ * tunnels when they are all there is. */
+export function relayNetworks<T extends Pick<NetworkInterfaceInfo, 'id' | 'kind'>>(
+  interfaces: T[],
+  preferences: NetworkPreferences,
+  useVpn: boolean
+): T[] {
+  const connections = connectionsOnly(interfaces)
+  const on = connections.filter((item) => !isNetworkOff(item, preferences))
+  const chosen = on.length > 0 ? on : connections
+  const tunnels = useVpn || chosen.length === 0 ? interfaces.filter(isVpn) : []
+  return [...tunnels, ...chosen]
+}

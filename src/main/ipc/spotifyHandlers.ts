@@ -21,7 +21,6 @@ import {
 } from '../../shared/spotify'
 import { getDefaultDownloadsDir } from '../download/paths'
 import { reportSpotify } from '../externalActivity'
-import { loadSettings, prefsOf } from '../settings'
 import { log } from '../logger'
 import {
   collectionHead,
@@ -30,6 +29,7 @@ import {
   SpotifyMetaError
 } from '../spotify/metadata'
 import { createSpotifyFetch, getBytes } from '../spotify/http'
+import { relayProxy } from '../network/relayClients'
 import { coverFile } from '../spotify/covers'
 import { resolveRef } from '../spotify/refs'
 import { createSpotifyOptionsStore } from '../spotify/options'
@@ -52,7 +52,6 @@ import {
   ffmpegExecutable,
   getYoutubeStatus,
   peekYoutubeStatus,
-  proxyArg,
   runYtDlp,
   spawnYtDlp
 } from '../youtube/binary'
@@ -182,13 +181,14 @@ export async function registerSpotifyHandlers(
   // runtime and ffmpeg location are added by spawnYtDlp itself.
   const ytDlpArgs = async (): Promise<string[]> => {
     const args: string[] = []
-    const proxy = proxyArg(prefsOf(await loadSettings()))
+    const proxy = await relayProxy('spotify')
     if (proxy) args.push('--proxy', proxy)
     args.push(...signInArgs(await loadYoutubeOptions()))
     return args
   }
   // Searches go straight to YouTube's InnerTube endpoint through the same fetch as the other
-  // Spotify requests (net.fetch, so the app's proxy applies); yt-dlp is only the last fallback.
+  // Spotify requests (through the network relay, see network/relay.ts); yt-dlp is only the last
+  // fallback.
   const search = createTrackSearch({
     fetch: fetchSpotify,
     run: runYtDlp,
@@ -210,7 +210,7 @@ export async function registerSpotifyHandlers(
     run: runYtDlp,
     spawn: (args: string[]) => spawnYtDlp(args),
     baseArgs: async () => {
-      const proxy = proxyArg(prefsOf(await loadSettings()))
+      const proxy = await relayProxy('spotify')
       return proxy ? ['--proxy', proxy] : []
     },
     strictness: () => current.matchStrictness,

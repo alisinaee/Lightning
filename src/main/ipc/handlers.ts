@@ -50,6 +50,9 @@ import { deviceBindingSupported } from '../network/deviceBinding'
 import { takePendingLink } from '../openLinks'
 import { measureLatencies } from '../network/latency'
 import { NetworkMonitor } from '../network/interfaces'
+import { startRelay } from '../network/relayClients'
+import { systemResolve } from '../network/routes'
+import { relayNetworks } from '../../shared/networks'
 import { AutoScheduler } from '../groups/autoScheduler'
 import { GroupStore } from '../groups/groupStore'
 import { clearLog, log, logFilePath, readLog } from '../logger'
@@ -159,6 +162,14 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
   })
   manager.dnsFor = (dnsId, groupId) =>
     dns.resolverFor(dnsId, groupId ? groups.dnsOf(groupId) : undefined)
+  // YouTube, Spotify and Telegram run outside the download engine; the relay sends their
+  // connections through the same networks, VPN choice, per-network proxy and DNS (network/relay.ts).
+  startRelay({
+    networks: () => relayNetworks(networks.current ?? [], manager.networkChoices, networks.useVpn),
+    networkProxy: (id) => manager.networkChoices[id]?.proxy,
+    resolveHost: (name) => (manager.dnsFor?.(undefined, undefined) ?? systemResolve)(name),
+    vpnOn: () => networks.useVpn
+  })
   // Every DNS worth trying for a site: the system's, the saved ones, then the well-known ones not
   // saved yet.
   const dnsCandidates = (): DnsCandidate[] => {

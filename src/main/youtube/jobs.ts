@@ -17,7 +17,8 @@ import { getDefaultDownloadsDir } from '../download/paths'
 import { addFinishedSource, isFileGone } from '../fileSync'
 import { readJson, updateJson } from '../jsonFile'
 import { log } from '../logger'
-import { proxyArg, runYtDlp, spawnYtDlp, youtubeDataDir } from './binary'
+import { runYtDlp, spawnYtDlp, youtubeDataDir } from './binary'
+import { relayProxy } from '../network/relayClients'
 import { optionCookies } from './cookies'
 import { canImpersonateChrome, looksBlocked, originReferer } from './anySite'
 
@@ -299,7 +300,7 @@ export class YoutubeJobManager {
   async startPlaylist(request: StartYoutubeRequest, cookies?: CookieFile): Promise<YoutubeJob[]> {
     await this.load()
     const options = await this.options.getOptions()
-    const proxy = proxyArg(await this.options.getPrefs())
+    const proxy = await relayProxy('youtube')
     const args = ['--flat-playlist', '--yes-playlist', '--dump-single-json', '--no-warnings']
     if (proxy) args.push('--proxy', proxy)
     const shared = cookies ?? optionCookies(options)
@@ -454,8 +455,7 @@ export class YoutubeJobManager {
 
   /** `impersonated`: this run is the Chrome retry for a site that refused a plain client. */
   private async startRun(job: YoutubeJob, impersonated: boolean): Promise<void> {
-    const prefs = await this.options.getPrefs()
-    const proxy = proxyArg(prefs)
+    const proxy = await relayProxy('youtube')
 
     await mkdir(job.destDir, { recursive: true })
 

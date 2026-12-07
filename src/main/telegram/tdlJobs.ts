@@ -10,7 +10,8 @@ import { mediaKindOf, type TdlItem, type TdlJob, type TgMediaKind } from '../../
 import { addFinishedSource, isFileGone } from '../fileSync'
 import { readJson, updateJson } from '../jsonFile'
 import { log } from '../logger'
-import { baseArgs, failureReason, proxyArg, spawnTdl } from './tdlBinary'
+import { baseArgs, failureReason, spawnTdl } from './tdlBinary'
+import { relayProxy } from '../network/relayClients'
 import { filteredExport, readExport } from './tdlExport'
 import {
   floodWaitSeconds,
@@ -340,7 +341,7 @@ export class TdlJobManager {
     try {
       const prefs = await this.options.getPrefs()
       const mode: Runtime['mode'] = this.fresh.delete(job.id) ? 'restart' : 'continue'
-      const args = [...baseArgs(proxyArg(prefs)), 'dl', '-d', job.dir]
+      const args = [...baseArgs(await relayProxy('telegram')), 'dl', '-d', job.dir]
       args.push('-t', String(Math.min(16, Math.max(1, prefs.telegramThreads))))
       args.push('-l', String(Math.min(8, Math.max(1, prefs.telegramParallel))))
       args.push(mode === 'restart' ? '--restart' : '--continue')

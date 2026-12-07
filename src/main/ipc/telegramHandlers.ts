@@ -7,15 +7,10 @@ import { IpcChannels } from '../../shared/ipc-channels'
 import { parseTelegramLinks, type TdlJob, type TdlStatus } from '../../shared/telegram'
 import type { ResolvedPrefs } from '../../shared/types'
 import { getDefaultDownloadsDir } from '../download/paths'
+import { relayProxy } from '../network/relayClients'
 import { log } from '../logger'
 import { loadSettings, prefsOf } from '../settings'
-import {
-  deleteSession,
-  proxyArg,
-  readAccount,
-  tdlExportsDir,
-  tdlVersion
-} from '../telegram/tdlBinary'
+import { deleteSession, readAccount, tdlExportsDir, tdlVersion } from '../telegram/tdlBinary'
 import { exportPreview, listChats } from '../telegram/tdlExport'
 import { TdlJobManager } from '../telegram/tdlJobs'
 import { TdlLogin } from '../telegram/tdlLogin'
@@ -48,7 +43,8 @@ export async function registerTelegramHandlers(
   })
 
   const prefs = currentPrefs
-  const proxy = async (): Promise<string | undefined> => proxyArg(await prefs())
+  // Through the relay, so Telegram follows the Networks menu and "Use VPN" (network/relay.ts).
+  const proxy = (): Promise<string | undefined> => relayProxy('telegram')
 
   const jobs = new TdlJobManager({
     getPrefs: prefs,

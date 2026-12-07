@@ -1,4 +1,4 @@
-import { net } from 'electron'
+import { relayFetch } from '../network/relayClients'
 import {
   isAllowedSpotifyUrl,
   type BytesGetter,
@@ -45,7 +45,7 @@ export function createSpotifyFetch(): FetchLike {
       let target = url
       const manual = init.redirect === 'manual'
       for (let hop = 0; ; hop++) {
-        const res = await net.fetch(target, {
+        const res = await relayFetch(target, {
           method: init.method,
           headers: init.headers,
           body: init.body,
@@ -85,7 +85,7 @@ export const getBytes: BytesGetter = async (url, { maxBytes, signal }) => {
   else signal?.addEventListener('abort', onAbort, { once: true })
   const timer = setTimeout(() => controller.abort(new Error('timeout')), TIMEOUT_MS)
   try {
-    const res = await net.fetch(url, { signal: controller.signal, redirect: 'error' })
+    const res = await relayFetch(url, { signal: controller.signal, redirect: 'error' })
     if (res.status < 200 || res.status > 299) throw new Error(`HTTP ${res.status}`)
     const declared = Number(res.headers.get('content-length'))
     if (Number.isFinite(declared) && declared > maxBytes) throw new Error('too large')
