@@ -650,6 +650,24 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
     }
   })
 
+  // Pause all in group: the scheduler lets go of the group first, so the files still waiting don't
+  // take the slots the paused ones free. Each pause flips its file to paused before it awaits, so
+  // no scheduler tick sees one still running and takes the group back.
+  const pauseGroup = async (id: string): Promise<void> => {
+    autoScheduler.deactivate(id)
+    await Promise.all(
+      manager
+        .groupDownloads(id)
+        .filter((state) => state.status === 'downloading' || state.status === 'queued')
+        .map((state) => manager.pause(state.id))
+    )
+  }
+  handle('pauseGroup', async (_event, id) => {
+    if (typeof id !== 'string') throw new Error('Bad request')
+    log.info('action', 'pause group', { id })
+    await pauseGroup(id)
+  })
+
   handle('retryGroup', async (_event, id, only) => {
     if (typeof id !== 'string' || (only !== undefined && !Array.isArray(only))) {
       throw new Error('Bad request')
@@ -779,6 +797,7 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
             setGroupFileChoice: async (id, fileId, chosen) => groups.choose(id, fileId, chosen),
             // What the window's Resume does for a group: its paused files go on, and an auto group's
             // planner is let loose on the files still waiting.
+            pauseGroup,
             resumeGroup: async (id) => {
               autoScheduler.activate(id)
               for (const state of manager.groupDownloads(id)) {

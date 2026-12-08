@@ -184,6 +184,8 @@ export interface IpcContract {
    * fresh look at their link. `only` names the files (downloads or waiting ones); left out, all. */
   /** Starts a group that was added for later. */
   startGroup: { args: [id: string]; result: void }
+  /** Pauses every file of the group, and keeps its waiting files from starting until resumed. */
+  pauseGroup: { args: [id: string]; result: void }
   retryGroup: { args: [id: string, only?: string[]]; result: { failed: string[] } }
   checkForUpdate: { args: []; result: UpdateInfo | null }
   /** The user pressed Check for updates: asks GitHub now (not the startup answer) and says

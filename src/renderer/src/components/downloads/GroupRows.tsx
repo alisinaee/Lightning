@@ -233,8 +233,7 @@ function GroupTableRowView({
 
   // The group's own actions: its header's buttons and its right-click menu both run these.
   const startAll = (): Promise<void> => run(() => window.lightning.startGroup(group.id))
-  const pauseAll = (): Promise<void> =>
-    run(() => Promise.all(pausable.map((item) => window.lightning.pauseDownload(item.id))))
+  const pauseAll = (): Promise<void> => run(() => window.lightning.pauseGroup(group.id))
   const resumeAll = (): Promise<void> =>
     run(() => Promise.all(paused.map((item) => window.lightning.resumeDownload(item.id))))
   const retryFailed = (): Promise<void> =>

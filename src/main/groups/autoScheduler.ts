@@ -83,6 +83,11 @@ export class AutoScheduler {
     this.active.add(groupId)
   }
 
+  /** The user paused the group: no more of its files start until it is resumed. */
+  deactivate(groupId: string): void {
+    this.active.delete(groupId)
+  }
+
   /** Starts the next group from nothing known of the networks (the Test lab's simulated networks
    * reuse their names between plans, so what one plan taught would mislead the next). */
   forgetBaselines(): void {
@@ -177,6 +182,8 @@ export class AutoScheduler {
       })
       this.store.removePending(group.id, item.id)
       this.store.movePin(group.id, item.id, id)
+      // The group was paused while this file was being started: it stops with the rest.
+      if (!this.active.has(group.id)) await this.manager.pause(id)
       return id
     } catch (error) {
       this.store.failPending(group.id, item.id, describeError(error))

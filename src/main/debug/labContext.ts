@@ -164,6 +164,7 @@ export interface LabOps {
   addGroupItems(id: string, requests: StartDownloadRequest[]): Promise<{ failed: string[] }>
   setGroupFileChoice(id: string, fileId: string, networks: string[] | null): Promise<void>
   resumeGroup(id: string): Promise<void>
+  pauseGroup(id: string): Promise<void>
 }
 
 export interface LabDeps {
@@ -470,12 +471,8 @@ export class RunContext implements LabContext {
     await this.deps.ops.setGroupFileChoice(groupId, waiting.id, networks)
   }
 
-  async pauseGroup(groupId: string): Promise<void> {
-    for (const state of this.deps.manager.groupDownloads(groupId)) {
-      if (state.status === 'downloading' || state.status === 'queued') {
-        await this.deps.manager.pause(state.id)
-      }
-    }
+  pauseGroup(groupId: string): Promise<void> {
+    return this.deps.ops.pauseGroup(groupId)
   }
 
   resumeGroup(groupId: string): Promise<void> {

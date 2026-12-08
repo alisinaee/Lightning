@@ -63,6 +63,7 @@ export const IpcChannels = {
   takePendingLink: 'app:take-pending-link',
   retryGroup: 'group:retry',
   startGroup: 'group:start',
+  pauseGroup: 'group:pause',
   checkForUpdate: 'update:check',
   checkForUpdateNow: 'update:check-now',
   labList: 'lab:list',
