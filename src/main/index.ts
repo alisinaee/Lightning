@@ -303,9 +303,12 @@ function createWindow(): void {
 function watchMainThreadStalls(): void {
   const everyMs = 1000
   const stallMs = 2000
-  let last = Date.now()
+  // hrtime is monotonic and, on macOS, stops while the computer sleeps, so a sleep or a clock
+  // change never reads as a stall (Date.now kept counting through sleep and logged false ones).
+  const nowMs = (): number => Number(process.hrtime.bigint() / 1_000_000n)
+  let last = nowMs()
   setInterval(() => {
-    const now = Date.now()
+    const now = nowMs()
     const late = now - last - everyMs
     last = now
     if (late >= stallMs && late < 60_000) {
