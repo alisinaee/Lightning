@@ -84,7 +84,12 @@ the commits that were skipped on purpose with the reason.
 
 ## Status
 
-- Last upstream commit reviewed: `369c0a8` (Plexo `main`, 2026-12-05)
+- Last upstream commit reviewed: `a5f9720` (Plexo `main`, 2026-12-08)
+- Reviewed on 2026-12-09. Nothing to port: `a5f9720` is a sponsor slot on Plexo's landing page
+  (their product). Bundled cores: yt-dlp `2026.12.06` and tdl `v0.20.4` are still the latest
+  releases; the Spotify web-player TOTP secret is still version 61. npm dependencies moved to the
+  newest versions inside their ranges (Electron `44.12.2`); major upgrades were not taken.
+- Previously reviewed: `369c0a8` (Plexo `main`, 2026-12-05)
 - Reviewed on 2026-12-06. Nothing to port: `369c0a8` is Plexo's landing page (their product).
   Bundled cores: yt-dlp moved to `2026.12.06`; tdl `v0.20.4` is still the latest release; the
   Spotify web-player TOTP secret is still version 61.

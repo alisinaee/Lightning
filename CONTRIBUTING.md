@@ -63,6 +63,23 @@ gh release create v<version> --prerelease --title v<version> --notes-file body.m
 
 The script only picks up files the download page knows how to describe, so the update metadata and blockmaps electron-builder leaves in `dist/` are never uploaded.
 
+## Maintenance
+
+A periodic check keeps the project healthy:
+
+- **Branches**: work lands on `main`; delete feature branches once merged (`git fetch origin --prune`).
+- **Bundled cores**: compare `YT_DLP_VERSION` (`scripts/fetch-yt-dlp.mjs`) and `TDL_VERSION`
+  (`scripts/fetch-tdl.mjs`) with the latest releases of `yt-dlp/yt-dlp` and `iyear/tdl`, and the
+  Spotify secret version in `src/main/spotify/webPlayerKeys.ts` with its source named there.
+- **npm**: `npm update` takes the newest versions inside the ranges in `package.json`; take major
+  versions (Electron, Vite, TypeScript, ESLint) one at a time with a full test run.
+- **Upstream**: follow [docs/UPSTREAM-PLEXO.md](docs/UPSTREAM-PLEXO.md) and record the review there.
+- **Logs**: the app writes `~/Library/Application Support/Lightning/logs/lightning.log` (rotated at
+  a fixed size into `lightning.log.1`). Look for `ERROR` lines, `main process was blocked` (window
+  freezes) and IPC calls that take seconds to answer.
+- **Builds**: after a build, delete the app bundles left in `dist/` and keep the DMGs (one
+  `Lightning.app` on the Mac, in `/Applications`).
+
 ## Reporting bugs
 
 Open a GitHub issue with:
