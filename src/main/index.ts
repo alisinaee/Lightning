@@ -399,7 +399,13 @@ app.whenReady().then(async () => {
       pause: (id) => void downloadManager?.pause(id)
     })
   }
-  installClipboardWatcher(() => mainWindow)
+  installClipboardWatcher(
+    () => mainWindow,
+    (links) =>
+      telegram
+        ? telegram.queueLinks(links)
+        : Promise.reject(new Error('Telegram downloads are not ready.'))
+  )
   installLocalApi(
     () => mainWindow,
     (body) => youtube?.fromBrowser(body) ?? Promise.resolve(false),

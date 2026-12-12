@@ -12,13 +12,16 @@ import { log } from '../logger'
 import { loadSettings, prefsOf } from '../settings'
 import { deleteSession, readAccount, tdlExportsDir, tdlVersion } from '../telegram/tdlBinary'
 import { exportPreview, listChats } from '../telegram/tdlExport'
-import { TdlJobManager } from '../telegram/tdlJobs'
+import { keyOfLink, TdlJobManager } from '../telegram/tdlJobs'
 import { TdlLogin } from '../telegram/tdlLogin'
 import { createJobThrottler, handle, sendToWindow, showAppNotification } from './ipcHelpers'
 
 export interface TelegramHandlers {
   /** Stops tdl processes and writes the job list; for quitting. */
   dispose(): Promise<void>
+  /** Puts copied message links straight in the queue, as one job in the Telegram folder. A message
+   * already waiting, downloading or downloaded is left out, so copying a link twice adds it once. */
+  queueLinks(links: string[]): Promise<{ queued: number; skipped: number }>
 }
 
 async function currentPrefs(): Promise<ResolvedPrefs> {
@@ -122,6 +125,38 @@ export async function registerTelegramHandlers(
       login.dispose()
       throttler.dispose()
       await jobs.dispose()
+    },
+    async queueLinks(input) {
+      const links = parseTelegramLinks(input.join('\n'))
+      const have = new Set<string>()
+      for (const job of jobs.list()) {
+        const live =
+          job.status === 'queued' ||
+          job.status === 'exporting' ||
+          job.status === 'running' ||
+          job.status === 'paused'
+        for (const item of job.items) {
+          if (
+            item.status === 'done' ||
+            (live && item.status !== 'failed' && item.status !== 'skipped')
+          )
+            have.add(item.key)
+        }
+      }
+      const fresh = links.filter((link) => {
+        const key = keyOfLink(link)
+        return key !== null && !have.has(key)
+      })
+      if (fresh.length > 0) {
+        const dir = await telegramDirectory()
+        await mkdir(dir, { recursive: true })
+        await jobs.create({ links: fresh, dir })
+      }
+      log.info('telegram', 'queued copied links', {
+        queued: fresh.length,
+        skipped: links.length - fresh.length
+      })
+      return { queued: fresh.length, skipped: links.length - fresh.length }
     }
   }
 }

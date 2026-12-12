@@ -1,4 +1,4 @@
-import { t } from '../shared/i18n'
+import { t, tn } from '../shared/i18n'
 import { randomUUID } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -7,7 +7,7 @@ import { app, BrowserWindow, clipboard, Notification } from 'electron'
 import { downloadableLink } from '../shared/clipboardLinks'
 import { redactUrl } from '../shared/urlTools'
 import { parseTelegramLinks } from '../shared/telegram'
-import { offerLink, offerSeveralLinks, offerSpotify, offerTelegram } from './openLinks'
+import { offerFocus, offerLink, offerSeveralLinks, offerSpotify, offerTelegram } from './openLinks'
 import { isVideoSiteUrl, isYoutubeUrl } from '../shared/youtube'
 import { isSpotifyUrl } from '../shared/spotify'
 import { IpcChannels } from '../shared/ipc-channels'
@@ -16,6 +16,9 @@ import { readJson, updateJson } from './jsonFile'
 import { log } from './logger'
 
 const POLL_MS = 1000
+/** Puts copied Telegram message links in the download queue (main's Telegram jobs). */
+export type TelegramQueue = (links: string[]) => Promise<{ queued: number; skipped: number }>
+
 /** How long a copy waits for its text to be written before it is given up. */
 const PENDING_MS = 3000
 /** Two or more links copied together, separated by line breaks or spaces, and nothing else. */
@@ -72,12 +75,13 @@ function isEntry(value: unknown): value is ClipboardHistoryEntry {
   )
 }
 
-/** Watches the clipboard for links to download and offers them, as download managers do. A file or
- * Telegram link opens its add dialog straight away, whichever app is in front; the dialog closes by
- * itself if ignored. A YouTube or Spotify link only notifies, and only while Lightning is in the
- * background: when it is in front, the add dialog reads the clipboard itself. Every link it notices
- * is also kept in a capped history, saved in the userData folder, for Settings → Clipboard, whether
- * or not Lightning is in front. */
+/** Watches the clipboard for links to download and offers them, as download managers do. A Telegram
+ * message link goes straight into the download queue, with a quiet notification. A file link opens
+ * its add dialog straight away, whichever app is in front; the dialog closes by itself if ignored. A
+ * YouTube or Spotify link only notifies, and only while Lightning is in the background: when it is
+ * in front, the add dialog reads the clipboard itself. Every link it notices is also kept in a
+ * capped history, saved in the userData folder, for Settings → Clipboard, whether or not Lightning
+ * is in front. */
 export class ClipboardWatcher {
   private timer: NodeJS.Timeout | null = null
   private last = ''
@@ -92,7 +96,10 @@ export class ClipboardWatcher {
   /** When a copy was seen whose text has not been read yet; 0 when none is waiting. */
   private pendingSince = 0
 
-  constructor(private getWindow: () => BrowserWindow | null) {
+  constructor(
+    private getWindow: () => BrowserWindow | null,
+    private queueTelegram?: TelegramQueue
+  ) {
     this.loaded = this.load()
     app.once('will-quit', () => this.stopCounter())
   }
@@ -234,9 +241,7 @@ export class ClipboardWatcher {
       const links = parseTelegramLinks(text)
       if (links.length > 0) {
         for (const link of [...links].reverse()) this.record('telegram', link)
-        // Like a file link: the Telegram Add dialog opens in the app, whichever app is in front, and
-        // closes by itself if ignored. A notification alone was easy to miss.
-        offerTelegram(links, this.getWindow(), true)
+        await this.queueMessages(links)
         return
       }
     }
@@ -270,6 +275,33 @@ export class ClipboardWatcher {
         length: text.length,
         fileLinks: files
       })
+    }
+  }
+
+  /** Copied Telegram links go straight into the download queue. If that fails, the Add dialog opens
+   * with them instead, so the copy is not lost. */
+  private async queueMessages(links: string[]): Promise<void> {
+    const window = this.getWindow()
+    try {
+      if (!this.queueTelegram) throw new Error('No Telegram queue.')
+      const { queued } = await this.queueTelegram(links)
+      const body = links.length === 1 ? redactUrl(links[0]) : t('Click to open Telegram downloads.')
+      const open = (): void => offerFocus('telegram', '', this.getWindow())
+      if (queued === 0) this.notify(t('Already in Telegram downloads'), body, open)
+      else {
+        this.notify(
+          tn(
+            queued,
+            'Telegram message added to downloads',
+            '{count} Telegram messages added to downloads'
+          ),
+          body,
+          open
+        )
+      }
+    } catch (error) {
+      log.warn('clipboard', 'copied Telegram links could not be queued', { error: String(error) })
+      offerTelegram(links, window, true)
     }
   }
 

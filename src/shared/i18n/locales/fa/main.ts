@@ -36,6 +36,9 @@ export default {
   Zoom: 'بزرگ‌نمایی پنجره',
   Logs: 'گزارش‌ها',
   'Download this YouTube video?': 'این ویدیوی YouTube دانلود شود؟',
+  'Click to open Telegram downloads.': 'برای باز کردن دانلودهای Telegram کلیک کنید.',
+  'Already in Telegram downloads': 'از قبل در دانلودهای Telegram هست',
+  '{count} Telegram messages added to downloads': '{count} پیام Telegram به دانلودها اضافه شد',
   'Download this link?': 'این پیوند دانلود شود؟',
   'Closes by itself': 'بسته می‌شود خودکار',
   'Closes in {seconds} s unless you use it':

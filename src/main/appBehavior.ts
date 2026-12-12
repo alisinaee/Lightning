@@ -3,7 +3,7 @@ import { setTrayConfig } from './trayConfig'
 import { app, clipboard, session, type BrowserWindow } from 'electron'
 import type { AppSettings } from '../shared/types'
 import { isProxyAddress } from '../shared/networks'
-import { ClipboardWatcher } from './clipboardWatcher'
+import { ClipboardWatcher, type TelegramQueue } from './clipboardWatcher'
 import { integrationToken } from './integration'
 import { LocalApi, type BrowserFeatures } from './localApi'
 import { offerFocus, offerLink, offerSpotify } from './openLinks'
@@ -75,8 +75,11 @@ export function getClipboardWatcher(): ClipboardWatcher | null {
   return clipboardWatcher
 }
 
-export function installClipboardWatcher(getWindow: () => BrowserWindow | null): void {
-  clipboardWatcher = new ClipboardWatcher(getWindow)
+export function installClipboardWatcher(
+  getWindow: () => BrowserWindow | null,
+  queueTelegram?: TelegramQueue
+): void {
+  clipboardWatcher = new ClipboardWatcher(getWindow, queueTelegram)
 }
 
 /** The argument a login-started Lightning carries, so it can stay in the tray. */

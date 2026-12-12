@@ -36,6 +36,14 @@ export default {
   Zoom: 'Масштаб',
   Logs: 'Журналы',
   'Download this YouTube video?': 'Скачать это видео с YouTube?',
+  'Click to open Telegram downloads.': 'Нажмите, чтобы открыть загрузки Telegram.',
+  'Already in Telegram downloads': 'Уже есть в загрузках Telegram',
+  '{count} Telegram messages added to downloads': {
+    one: 'Сообщение Telegram добавлено в загрузки',
+    few: '{count} сообщения Telegram добавлены в загрузки',
+    many: '{count} сообщений Telegram добавлено в загрузки',
+    other: '{count} сообщения Telegram добавлено в загрузки'
+  },
   'Download this link?': 'Скачать эту ссылку?',
   'Closes by itself': 'Закроется само',
   'Closes in {seconds} s unless you use it':
