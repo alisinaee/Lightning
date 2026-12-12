@@ -243,17 +243,19 @@ function App(): React.JSX.Element {
           // A malformed command is ignored.
         }
       } else if (command === 'telegram-links') {
-        // From the clipboard offer: the Telegram message links that were copied.
+        // From the clipboard: the Telegram message links that were copied.
         let links: string[] = []
+        let fromClipboard = false
         try {
           const parsed: unknown = argument ? JSON.parse(argument) : null
           const found = (parsed as { links?: unknown } | null)?.links
           if (Array.isArray(found)) links = found.filter((link) => typeof link === 'string')
+          fromClipboard = (parsed as { fromClipboard?: unknown } | null)?.fromClipboard === true
         } catch {
           links = []
         }
         store.setView({ name: 'telegram', kind: null })
-        useTelegramStore.getState().openAdd(links)
+        useTelegramStore.getState().openAdd(links, fromClipboard)
       } else if (command === 'open-telegram') store.setView({ name: 'telegram', kind: null })
       else if (command === 'open-youtube') store.setView({ name: 'youtube' })
       else if (command === 'open-spotify') store.setView({ name: 'spotify' })

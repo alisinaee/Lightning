@@ -118,13 +118,22 @@ export function offerSeveralLinks(links: string[], window: BrowserWindow | null)
   )
 }
 
-/** Brings the window forward and hands it Telegram message links to fill the Add dialog with. */
-export function offerTelegram(links: string[], window: BrowserWindow | null): void {
+/** Brings the window forward and hands it Telegram message links to fill the Add dialog with. Links
+ * the clipboard offered (`fromClipboard`) open a dialog that closes by itself if ignored. */
+export function offerTelegram(
+  links: string[],
+  window: BrowserWindow | null,
+  fromClipboard = false
+): void {
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   // Brings Lightning itself to the front, not just its window, when another app is in front.
   app.focus({ steal: true })
   window.focus()
-  window.webContents.send(IpcChannels.appCommand, 'telegram-links', JSON.stringify({ links }))
+  window.webContents.send(
+    IpcChannels.appCommand,
+    'telegram-links',
+    JSON.stringify({ links, fromClipboard })
+  )
 }

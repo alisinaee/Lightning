@@ -1,4 +1,4 @@
-import { t, tn } from '../shared/i18n'
+import { t } from '../shared/i18n'
 import { randomUUID } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -72,14 +72,12 @@ function isEntry(value: unknown): value is ClipboardHistoryEntry {
   )
 }
 
-/** Watches the clipboard for links to download and offers them, as download managers do. Quiet by
- * design: it only notifies while Lightning is in the background, with a notification the user may
- * ignore, and never offers the same link twice in a row. Every link it notices (a file, YouTube or
- * Telegram link) is also kept in a capped history, saved in the userData folder, for Settings →
- * Clipboard. The history records every noticed link, whether or not Lightning is in front.
- *
- * Notifications are only sent while Lightning is in the background. When it is in front, the New
- * download dialog reads the clipboard itself, so no notification is needed. */
+/** Watches the clipboard for links to download and offers them, as download managers do. A file or
+ * Telegram link opens its add dialog straight away, whichever app is in front; the dialog closes by
+ * itself if ignored. A YouTube or Spotify link only notifies, and only while Lightning is in the
+ * background: when it is in front, the add dialog reads the clipboard itself. Every link it notices
+ * is also kept in a capped history, saved in the userData folder, for Settings → Clipboard, whether
+ * or not Lightning is in front. */
 export class ClipboardWatcher {
   private timer: NodeJS.Timeout | null = null
   private last = ''
@@ -236,7 +234,9 @@ export class ClipboardWatcher {
       const links = parseTelegramLinks(text)
       if (links.length > 0) {
         for (const link of [...links].reverse()) this.record('telegram', link)
-        if (!focused) this.offerMessages(links)
+        // Like a file link: the Telegram Add dialog opens in the app, whichever app is in front, and
+        // closes by itself if ignored. A notification alone was easy to miss.
+        offerTelegram(links, this.getWindow(), true)
         return
       }
     }
@@ -302,14 +302,6 @@ export class ClipboardWatcher {
   private offerSpotifyLink(url: string): void {
     this.notify(t('Download from Spotify?'), redactUrl(url), () =>
       offerSpotify(url, this.getWindow())
-    )
-  }
-
-  private offerMessages(links: string[]): void {
-    this.notify(
-      tn(links.length, 'Download this Telegram message?', 'Download {count} Telegram messages?'),
-      links.length === 1 ? redactUrl(links[0]) : t('Click to review the links.'),
-      () => offerTelegram(links, this.getWindow())
     )
   }
 }

@@ -1,10 +1,11 @@
 import { t } from '@shared/i18n/react'
 import { parseTelegramLinks } from '@shared/telegram'
 import { Warning as AlertTriangle, FolderOpen, X } from '@phosphor-icons/react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../store/useAppStore'
 import { useTelegramStore } from '../../store/useTelegramStore'
 import { describeError, toDisplayPath } from '../../utils/format'
+import { CloseCountdown } from '../CloseCountdown'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
@@ -24,10 +25,25 @@ const TME_WORD = /(?:^|[/.])(?:t|telegram)\.me\//i
 export function TelegramAddDialog(): React.JSX.Element {
   const open = useTelegramStore((store) => store.addOpen)
   const close = useTelegramStore((store) => store.closeAdd)
+
+  // Any click or key in the dialog stops the countdown of links the clipboard offered.
+  const keepOpen = (): void => {
+    if (useTelegramStore.getState().addCloseAt !== null)
+      useTelegramStore.setState({ addCloseAt: null })
+  }
+
   return (
     <Dialog open={open} disablePointerDismissal onOpenChange={(next) => !next && close()}>
       <DialogContent className="flex h-[560px] max-h-[calc(100%-2rem)] min-h-[360px] w-[640px] max-w-[calc(100%-2rem)] min-w-[420px] flex-col gap-0 overflow-auto p-0 sm:max-w-[calc(100%-2rem)]">
-        {open && <AddForm onDone={close} />}
+        {open && (
+          <div
+            className="flex min-h-0 flex-1 flex-col"
+            onPointerDownCapture={keepOpen}
+            onKeyDownCapture={keepOpen}
+          >
+            <AddForm onDone={close} />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -35,6 +51,7 @@ export function TelegramAddDialog(): React.JSX.Element {
 
 function AddForm({ onDone }: { onDone: () => void }): React.JSX.Element {
   const seed = useTelegramStore((store) => store.addSeed)
+  const closeAt = useTelegramStore((store) => store.addCloseAt)
   const jobs = useTelegramStore((store) => store.jobs)
   const homeDir = useAppStore((store) => store.homeDir)
   const [text, setText] = useState(() => seed.join('\n'))
@@ -42,6 +59,24 @@ function AddForm({ onDone }: { onDone: () => void }): React.JSX.Element {
   const [dir, setDir] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Links copied while the dialog is open join the list, so messages can be copied one after another.
+  const firstSeed = useRef(seed)
+  useEffect(() => {
+    if (seed === firstSeed.current || seed.length === 0) return
+    setText((current) => {
+      const have = new Set(parseTelegramLinks(current))
+      const added = seed.filter((link) => !have.has(link))
+      if (added.length === 0) return current
+      return [current.trimEnd(), ...added].filter(Boolean).join('\n')
+    })
+    setRemoved((prev) => {
+      if (!seed.some((link) => prev.has(link))) return prev
+      const next = new Set(prev)
+      seed.forEach((link) => next.delete(link))
+      return next
+    })
+  }, [seed])
 
   const parsed = useMemo(() => parseTelegramLinks(text), [text])
   const links = parsed.filter((link) => !removed.has(link))
@@ -166,6 +201,7 @@ function AddForm({ onDone }: { onDone: () => void }): React.JSX.Element {
         )}
       </div>
       <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-border px-5 py-3">
+        {closeAt !== null && <CloseCountdown closeAt={closeAt} onExpire={onDone} />}
         <span className="me-auto text-[11.5px] text-muted-foreground">
           {t('Telegram downloads use the default connection.')}
         </span>
