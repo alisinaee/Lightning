@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -89,6 +89,60 @@ export function tdlEnv(): NodeJS.ProcessEnv {
 
 export function spawnTdl(args: string[]): ChildProcess {
   return spawn(tdlExecutable(), args, { env: tdlEnv(), windowsHide: true })
+}
+
+/** Stops the tdl processes an earlier run of Lightning left behind (a crash, a force quit, or a job
+ * that started as the app quit). One holds the bolt storage, so every job would fail with "Current
+ * database is used by another process" until it is gone. Only Lightning's own tdl, on Lightning's
+ * own storage, not started by this process, is stopped. Call it before any job starts. */
+export async function stopLeftoverTdl(): Promise<number> {
+  if (process.platform === 'win32') return 0
+  const executable = tdlExecutable()
+  const storage = `path=${tdlStorageDir()}`
+  const listing = await new Promise<string>((resolve) =>
+    execFile(
+      'ps',
+      ['-axww', '-o', 'pid=,ppid=,command='],
+      { maxBuffer: 16 * 1024 * 1024 },
+      (_e, out) => resolve(String(out ?? ''))
+    )
+  )
+  const leftovers: number[] = []
+  for (const line of listing.split('\n')) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
+    if (!match) continue
+    const [, pid, ppid, command] = match
+    if (Number(ppid) === process.pid) continue
+    if (!command.startsWith(`${executable} `) || !command.includes(storage)) continue
+    leftovers.push(Number(pid))
+  }
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  for (const pid of leftovers) {
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // Already gone.
+    }
+  }
+  // The storage is free only once they have exited: up to 3 s, then they are killed outright.
+  for (let waited = 0; waited < 3000 && leftovers.some(alive); waited += 100) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  for (const pid of leftovers.filter(alive)) {
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch {
+      // Already gone.
+    }
+  }
+  return leftovers.length
 }
 
 // tdl's bolt storage allows one process at a time, so the short commands (login, chat ls, export)

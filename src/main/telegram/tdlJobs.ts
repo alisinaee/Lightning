@@ -10,7 +10,7 @@ import { mediaKindOf, type TdlItem, type TdlJob, type TgMediaKind } from '../../
 import { addFinishedSource, isFileGone } from '../fileSync'
 import { readJson, updateJson } from '../jsonFile'
 import { log } from '../logger'
-import { baseArgs, failureReason, spawnTdl } from './tdlBinary'
+import { baseArgs, failureReason, spawnTdl, stopLeftoverTdl } from './tdlBinary'
 import { relayProxy } from '../network/relayClients'
 import { filteredExport, readExport } from './tdlExport'
 import {
@@ -94,6 +94,8 @@ export class TdlJobManager {
   private fresh = new Set<string>()
   private persistTimer?: NodeJS.Timeout
   private loaded = false
+  /** Set once quitting has begun: no tdl process starts after it, as it would outlive the app. */
+  private disposed = false
 
   constructor(private readonly options: TdlJobManagerOptions) {
     addFinishedSource(() => this.removeMissingFinished())
@@ -148,6 +150,10 @@ export class TdlJobManager {
       this.jobs.set(entry.id, entry)
     }
     this.loaded = true
+    // A tdl process left from an earlier run holds the storage, and every job would fail.
+    const stopped = await stopLeftoverTdl().catch(() => 0)
+    if (stopped > 0)
+      log.info('telegram', `stopped ${stopped} tdl process(es) left from an earlier run`)
     this.pump()
   }
 
@@ -303,6 +309,7 @@ export class TdlJobManager {
 
   /** On quit: stop the processes (their jobs resume as paused) and write the list. */
   async dispose(): Promise<void> {
+    this.disposed = true
     for (const id of [...this.running.keys()]) this.stop(id, 'quit')
     clearTimeout(this.persistTimer)
     if (this.loaded) await this.persistNow()
@@ -317,7 +324,9 @@ export class TdlJobManager {
 
   /** One tdl process at a time: its storage allows no more. Parallelism is -l and -t inside it. */
   private pump(): void {
-    if (this.running.size > 0) return
+    // Not while quitting: stopping the running job used to start the next one, whose tdl outlived
+    // the app and held the storage, so every job failed on the next launch.
+    if (this.disposed || this.running.size > 0) return
     const next = this.list()
       .reverse()
       .find((job) => job.status === 'queued')
@@ -371,6 +380,12 @@ export class TdlJobManager {
         () => 0
       )
       for (const item of todo) item.status = 'waiting'
+      if (this.disposed) {
+        // Quitting began while the arguments were built: the job waits for the next launch.
+        this.running.delete(job.id)
+        job.status = 'queued'
+        return
+      }
       const child = spawnTdl(args)
       runtime = {
         child,
