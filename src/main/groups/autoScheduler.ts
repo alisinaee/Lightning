@@ -157,7 +157,11 @@ export class AutoScheduler {
   /** The group went manual: the files waiting start now, through the normal queue. */
   async startPending(group: GroupInfo): Promise<void> {
     const manualRule = group.rule === 'general'
+    // Asked for now, also when the group was paused before.
+    this.activate(group.id)
     for (const item of group.pending) {
+      // Paused again meanwhile: the rest stay waiting.
+      if (!this.active.has(group.id)) return
       if (item.error || this.starting.has(item.id)) continue
       // A general rule gives every file the group's networks; per file, a file keeps its own.
       const own = !manualRule && group.pinned.includes(item.id)
