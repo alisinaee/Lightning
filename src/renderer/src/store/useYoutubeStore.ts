@@ -36,6 +36,24 @@ const sameVideo = (a: string, b: string): boolean =>
 
 let fetchSeq = 0
 
+/** A name for a link that could not be read: its file name, else its site. */
+export const titleFromUrl = (url: string): string => {
+  try {
+    const parsed = new URL(url)
+    const last = parsed.pathname.split('/').filter(Boolean).pop()
+    if (last) {
+      try {
+        return decodeURIComponent(last)
+      } catch {
+        return last
+      }
+    }
+    return parsed.hostname
+  } catch {
+    return url
+  }
+}
+
 /** Jobs removed here: a late push for one of them is ignored until a load no longer lists it. */
 const removed = new Set<string>()
 
@@ -140,6 +158,8 @@ interface YoutubeStore {
   dismissFetch: (id: string) => Promise<void>
   /** Fetch a failed link again (after a sign-in was set up), keeping its place for a browser offer. */
   retryFetch: (id: string) => Promise<void>
+  /** A link that could not be read becomes a failed download, to be retried from the list. */
+  keepFailed: (fetchId: string, error: string) => Promise<void>
   startDownload: (format?: YoutubeFormatOption) => Promise<void>
   pauseJob: (id: string) => Promise<void>
   resumeJob: (id: string) => Promise<void>
@@ -334,8 +354,43 @@ export const useYoutubeStore = create<YoutubeStore>((set, get) => ({
       } else notifyReady(id, meta.title)
     } catch (err: unknown) {
       const error = (err as Error)?.message || t('Failed to fetch this link')
-      update({ state: 'error', error })
-      if (get().activeFetchId === id) set({ probeState: 'error', probeError: error })
+      const current = get().fetches.find((entry) => entry.id === id)
+      if (!current) return
+      // The add dialog shows its own error. Anywhere else the link becomes a failed download, so
+      // it stays in the list and Retry can try it again later.
+      if (current.inDialog || get().activeFetchId === id) {
+        update({ state: 'error', error })
+        if (get().activeFetchId === id) set({ probeState: 'error', probeError: error })
+        return
+      }
+      await get().keepFailed(id, error)
+    }
+  },
+
+  keepFailed: async (fetchId, error) => {
+    const fetch = get().fetches.find((item) => item.id === fetchId)
+    if (!fetch) return
+    const format = fetch.wanted ?? presetFor(get().options.quality)
+    try {
+      const job = await window.lightning.youtubeStart({
+        url: fetch.url,
+        title: titleFromUrl(fetch.url),
+        formatId: format.formatId,
+        resolution: format.resolution,
+        offerId: fetch.offerId ?? undefined,
+        failed: error
+      })
+      set((state) => ({
+        jobs: { ...state.jobs, [job.id]: job },
+        fetches: state.fetches.filter((item) => item.id !== fetchId)
+      }))
+    } catch {
+      // Not kept (main refused the link): it stays in the queue with its error.
+      set((state) => ({
+        fetches: state.fetches.map((item) =>
+          item.id === fetchId ? { ...item, state: 'error', error } : item
+        )
+      }))
     }
   },
 

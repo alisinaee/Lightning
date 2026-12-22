@@ -416,7 +416,8 @@ export class YoutubeJobManager {
       formatId: request.formatId,
       resolution: request.resolution,
       destDir,
-      status: 'queued',
+      status: request.failed ? 'error' : 'queued',
+      ...(request.failed ? { error: request.failed } : {}),
       received: 0,
       total: 0,
       speed: 0,
@@ -430,7 +431,8 @@ export class YoutubeJobManager {
     this.schedulePersist()
     this.options.onChange(job)
 
-    this.runDownload(job).catch(logStartFailure)
+    // A link that could not be read waits in Failed: Retry runs it like any other download.
+    if (!request.failed) this.runDownload(job).catch(logStartFailure)
     return job
   }
 

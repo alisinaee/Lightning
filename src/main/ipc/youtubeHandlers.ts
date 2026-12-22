@@ -11,6 +11,7 @@ import { IpcChannels } from '../../shared/ipc-channels'
 import type { ResolvedPrefs } from '../../shared/types'
 import { isVideoSiteUrl, isYoutubeUrl, type YoutubeJob } from '../../shared/youtube'
 import { sanitizeExtras } from '../../shared/requestHeaders'
+import { redactUrlsIn } from '../../shared/urlTools'
 import { loadSettings, prefsOf } from '../settings'
 import { getYoutubeStatus, youtubeDataDir } from '../youtube/binary'
 import { relayProxy } from '../network/relayClients'
@@ -68,6 +69,16 @@ function pageExtras(offer: { referer?: string; userAgent?: string }): {
   userAgent?: string
 } {
   return { referer: offer.referer, userAgent: offer.userAgent }
+}
+
+/** Why a probe failed, for the log: the first line of yt-dlp's error, with links and the video's
+ * id left out like every link in the log. */
+function probeFailure(error: unknown): string {
+  const text = String((error as Error)?.message ?? error)
+  const line = text.replace(/^Error invoking remote method '[^']+': /, '').split('\n')[0] ?? ''
+  return redactUrlsIn(line)
+    .replace(/(\[[\w:]+\]) [\w-]+: /, '$1 ')
+    .slice(0, 400)
 }
 
 export async function registerYoutubeHandlers(
@@ -181,7 +192,12 @@ export async function registerYoutubeHandlers(
         }
       : undefined
     // Signed in the way the person set up in Options, so a sign-in wall can be got past.
-    return probeYoutube(url, proxy, signInArgs(await loadYoutubeOptions()), extras)
+    try {
+      return await probeYoutube(url, proxy, signInArgs(await loadYoutubeOptions()), extras)
+    } catch (error) {
+      log.warn('youtube', `could not read a video: ${probeFailure(error)}`)
+      throw error
+    }
   })
 
   handle('youtubeBrowsers', async () => installedBrowsers())
@@ -205,7 +221,7 @@ export async function registerYoutubeHandlers(
     }
     // A playlist link with the Playlists option on: every video of it becomes a group.
     const options = await loadYoutubeOptions()
-    if (options.playlist === 'full' && /[?&]list=/.test(request.url)) {
+    if (!request.failed && options.playlist === 'full' && /[?&]list=/.test(request.url)) {
       const created = await jobs.startPlaylist(request, offer?.cookies)
       return created[0]
     }

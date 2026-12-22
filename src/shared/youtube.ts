@@ -72,6 +72,9 @@ export interface StartYoutubeRequest {
   destDir?: string
   /** The browser video the person confirmed in the add dialog (its cookies come with it). */
   offerId?: string
+  /** The link could not be read: why. The job is kept as failed, to be retried later, and does not
+   * start now. */
+  failed?: string
 }
 
 const YOUTUBE_REGEX =
