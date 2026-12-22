@@ -450,7 +450,7 @@ test('compact limits controls convert units without changing the limit and show 
         string,
         { dataLimitPeriod?: string }
       >
-      return Object.values(saved).some((entry) => entry.dataLimitPeriod === 'week')
+      return Object.values(saved ?? {}).some((entry) => entry.dataLimitPeriod === 'week')
     })
     .toBe(true)
 })

@@ -2,6 +2,7 @@
 //   - An Intel Mac app gets an Intel ffmpeg: ffmpeg-static installs only this machine's own.
 //   - A Mac app without a program it runs (tdl, yt-dlp, ffmpeg), or with one for the other chip,
 //     fails the build. electron-builder only warns when a folder it should copy isn't there.
+//     So does one without koffi's library, which pins downloads to the chosen network.
 //   - The archive holds only what electron-builder.yml lists, never local working files.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, chmodSync, existsSync, mkdirSync } from 'node:fs'
@@ -39,15 +40,17 @@ export default async function afterPack(context) {
   await checkTorrentPackage(context)
   const resources = context.packager.getResourcesDir(context.appOutDir)
 
+  const packed = listPackage(join(resources, 'app.asar'))
   const extra = new Set(
-    listPackage(join(resources, 'app.asar'))
-      .map((entry) => entry.split(/[\\/]/)[1])
-      .filter((name) => !PACKED.has(name))
+    packed.map((entry) => entry.split(/[\\/]/)[1]).filter((name) => !PACKED.has(name))
   )
   if (extra.size) throw new Error(`Not meant for the packaged app: ${[...extra].join(', ')}`)
 
   if (context.electronPlatformName !== 'darwin') return
   const arch = Arch[context.arch]
+  if (!packed.includes(`/node_modules/koffi/build/koffi/darwin_${arch}/koffi.node`)) {
+    throw new Error(`koffi for darwin-${arch} is missing: downloads could not pick their network`)
+  }
   const ffmpeg = join(resources, 'app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg')
   if (arch !== process.arch) {
     copyFileSync(ffmpegFor(arch), ffmpeg)

@@ -17,9 +17,10 @@ files:
   - out/**
   - resources/**
   - LICENSE
-  # koffi is only loaded on Linux (network/deviceBinding.ts) and ships prebuilds for every OS.
+  # koffi pins downloads to a network on Linux and macOS (network/deviceBinding.ts) and ships
+  # prebuilds for every OS.
   - '!node_modules/koffi/{src,vendor,doc}/**'
-  - '!node_modules/koffi/build/koffi/!(linux_x64|linux_arm64)/**'
+  - '!node_modules/koffi/build/koffi/!(linux_x64|linux_arm64|darwin_x64|darwin_arm64)/**'
   # Lightning uses TCP peers only. simple-peer is patched to use browser globals instead of loading
   # the native WebRTC polyfill; don't ship unused host-platform binaries in cross-platform builds.
   - '!node_modules/node-datachannel/**'

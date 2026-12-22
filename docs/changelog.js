@@ -49,6 +49,11 @@
         },
         {
           kind: 'fixed',
+          title: 'Downloads keep to the network you chose',
+          text: 'The packaged Mac app was missing the library that ties a download to its network, so a VPN could carry traffic meant for Wi-Fi or a phone. Each network now carries its own.'
+        },
+        {
+          kind: 'fixed',
           title: 'Progress survives a crash or power cut',
           text: 'Saved progress is written fully to disk before it replaces the old copy, and a damaged copy is recovered from the checkpoint beside it.'
         },
