@@ -10,6 +10,56 @@
 
   root.LightningChangelog = [
     {
+      version: 'v1.0.0-rc.61',
+      items: [
+        {
+          kind: 'new',
+          title: 'YouTube, Spotify and Telegram follow your networks',
+          text: 'The Networks menu, “Use VPN”, each network’s proxy and your DNS now apply to them too. A site that is blocked on the chosen networks is reached through the VPN, and a slow VPN is waited for instead of being dropped after 10 seconds.'
+        },
+        {
+          kind: 'new',
+          title: 'Copied Telegram links download at once',
+          text: 'Copy a Telegram message link and it joins the Telegram queue, with no dialog. The same message is never added twice.'
+        },
+        {
+          kind: 'improved',
+          title: 'Proxy passwords are encrypted',
+          text: 'A network’s proxy password is kept encrypted by the macOS keychain instead of as plain text. One saved by an older version is encrypted the next time Lightning starts.'
+        },
+        {
+          kind: 'improved',
+          title: 'Links that can’t be read stay in the list',
+          text: 'A video link that fails to load in the background goes to Failed with a Retry button, instead of a banner that is easy to miss.'
+        },
+        {
+          kind: 'improved',
+          title: 'Newer download tools',
+          text: 'yt-dlp `2026.12.12`, with its latest YouTube and Bilibili fixes, and Electron `44.13.3`.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Progress survives a crash or power cut',
+          text: 'Saved progress is written fully to disk before it replaces the old copy, and a damaged copy is recovered from the checkpoint beside it.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Pause all stops the whole group',
+          text: 'One press pauses every file. Files that were still waiting no longer start in the freed slots.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Telegram jobs after quitting',
+          text: 'Quitting no longer leaves a hidden process behind that made every Telegram job fail at the next start.'
+        },
+        {
+          kind: 'fixed',
+          title: 'File names, cookies and restarts',
+          text: 'A file name the server encodes wrongly no longer hides the correct one, cookies saved for one site stay on that site, and one broken saved download no longer stops the others from being restored.'
+        }
+      ]
+    },
+    {
       version: 'v1.0.0-rc.60',
       items: [
         {
