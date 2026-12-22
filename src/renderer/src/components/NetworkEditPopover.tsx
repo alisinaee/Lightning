@@ -1,3 +1,4 @@
+import { sameProxyEndpoint } from '@shared/proxy'
 import type { NetworkInterfaceKind, ProxyConfig, ProxyType } from '@shared/types'
 import { cn } from 'cn'
 import { PencilSimple as Pencil } from '@phosphor-icons/react'
@@ -58,7 +59,20 @@ export function NetworkEditPopover({
   const [proxyHost, setProxyHost] = useState('')
   const [proxyPort, setProxyPort] = useState('')
   const [proxyUsername, setProxyUsername] = useState('')
+  // The saved password never comes to the window. Left empty, the field keeps it, but only for the
+  // proxy and username it was saved for; Clear removes it.
   const [proxyPassword, setProxyPassword] = useState('')
+  const [clearPassword, setClearPassword] = useState(false)
+
+  const host = proxyHost.trim()
+  const typedPort = parseInt(proxyPort.trim(), 10)
+  const defaultPort = proxyType.startsWith('socks') ? 1080 : 8080
+  const port = typedPort >= 1 && typedPort <= 65535 ? typedPort : defaultPort
+  const username = proxyUsername.trim() || undefined
+  const saved = preference?.proxy
+  const hasSavedPassword = saved?.hasPassword === true && !clearPassword && proxyType !== 'socks4'
+  const keepsPassword =
+    hasSavedPassword && sameProxyEndpoint(saved, { type: proxyType, host, port, username })
 
   function save(): void {
     const trimmed = draftName.trim().slice(0, MAX_NETWORK_NAME_LENGTH)
@@ -66,25 +80,21 @@ export function NetworkEditPopover({
     // Re-picking the color it already had keeps it automatic instead of pinning it.
     const colorId = draftColorId === visual.colorId ? preference?.colorId : draftColorId
 
-    const hostTrimmed = proxyHost.trim()
-    const parsedPort = parseInt(proxyPort.trim(), 10)
-    const defaultPort = proxyType.startsWith('socks') ? 1080 : 8080
-    const port =
-      !isNaN(parsedPort) && parsedPort >= 1 && parsedPort <= 65535 ? parsedPort : defaultPort
-
-    const hasProxyConfig = proxyEnabled || hostTrimmed.length > 0 || preference?.proxy != null
+    const hasProxyConfig = proxyEnabled || host.length > 0 || saved != null
     const proxy: ProxyConfig | undefined = hasProxyConfig
       ? {
           enabled: proxyEnabled,
           type: proxyType,
-          host: hostTrimmed,
+          host,
           port,
-          username: proxyUsername.trim() || undefined,
-          password: proxyPassword || undefined
+          username,
+          password: proxyPassword || (clearPassword ? '' : undefined)
         }
       : undefined
 
-    const proxyChanged = JSON.stringify(preference?.proxy ?? null) !== JSON.stringify(proxy ?? null)
+    // Whether there is a saved password isn't a field of the draft.
+    const before = saved ? { ...saved, hasPassword: undefined } : null
+    const proxyChanged = JSON.stringify(before) !== JSON.stringify(proxy ?? null)
     if (customName !== preference?.customName || colorId !== preference?.colorId || proxyChanged) {
       setNetworkPreference(interfaceId, { customName, colorId, proxy })
     }
@@ -108,7 +118,8 @@ export function NetworkEditPopover({
           setProxyHost(p?.host ?? '')
           setProxyPort(p?.port ? String(p.port) : '')
           setProxyUsername(p?.username ?? '')
-          setProxyPassword(p?.password ?? '')
+          setProxyPassword('')
+          setClearPassword(false)
         } else if (details.reason !== 'escape-key') {
           save()
         }
@@ -308,12 +319,27 @@ export function NetworkEditPopover({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor={`proxy-pass-${interfaceId}`} className={fieldLabelClass}>
-                    {t('Password')}{' '}
-                    <span className="text-[8px] font-normal lowercase opacity-70">
-                      {t('(opt)')}
-                    </span>
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor={`proxy-pass-${interfaceId}`} className={fieldLabelClass}>
+                      {t('Password')}{' '}
+                      <span className="text-[8px] font-normal lowercase opacity-70">
+                        {t('(opt)')}
+                      </span>
+                    </label>
+                    {keepsPassword && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClearPassword(true)
+                          setProxyPassword('')
+                        }}
+                        aria-label={t('Clear saved password')}
+                        className="rounded-[3px] font-sans text-[10px] leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline"
+                      >
+                        {t('Clear')}
+                      </button>
+                    )}
+                  </div>
                   <input
                     id={`proxy-pass-${interfaceId}`}
                     type="password"
@@ -322,7 +348,13 @@ export function NetworkEditPopover({
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') close()
                     }}
-                    placeholder={proxyType === 'socks4' ? t('N/A') : '••••••••'}
+                    placeholder={
+                      proxyType === 'socks4'
+                        ? t('N/A')
+                        : keepsPassword
+                          ? t('Saved password')
+                          : '••••••••'
+                    }
                     dir="ltr"
                     autoComplete="off"
                     disabled={proxyType === 'socks4'}
@@ -333,6 +365,13 @@ export function NetworkEditPopover({
                   />
                 </div>
               </div>
+              {hasSavedPassword && !keepsPassword && proxyPassword === '' && (
+                <p className="font-sans text-[10.5px] leading-snug text-muted-foreground">
+                  {t(
+                    'Enter the password again. The saved one is only used for the proxy and username it was saved for.'
+                  )}
+                </p>
+              )}
             </div>
           )}
         </div>

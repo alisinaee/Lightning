@@ -31,7 +31,12 @@ import { registerSpotifyHandlers, type SpotifyHandlers } from './ipc/spotifyHand
 import { getYoutubeStatus } from './youtube/binary'
 import { startYtDlpUpdater } from './youtube/updater'
 import { acceptedLink, linkFromArgs, offerLink } from './openLinks'
-import { loadThemeSource, migrateLegacyNetworkPreferences, migrateVpnDefault } from './settings'
+import {
+  loadThemeSource,
+  migrateLegacyNetworkPreferences,
+  migrateVpnDefault,
+  sealSavedPasswords
+} from './settings'
 import { log, logFilePath } from './logger'
 import { testKnobs } from './testKnobs'
 import { syncFinished } from './fileSync'
@@ -377,6 +382,10 @@ app.whenReady().then(async () => {
   })
 
   createWindow()
+  // After the window, as the keychain may ask. Failing, they are sealed by the next save or launch.
+  void sealSavedPasswords().catch((error) =>
+    log.warn('settings', 'saved proxy passwords could not be encrypted', { error: String(error) })
+  )
   if (!testKnobs.hideWindow) {
     askForFolderAccess(mainWindow).catch((error) =>
       console.error('[lightning] folder access check failed', error)

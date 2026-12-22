@@ -1,4 +1,5 @@
 import { DEFAULT_STATUS_BAR, type NetworkPreferences, type StatusBarPrefs } from '../shared/types'
+import { preferencesForWindow } from './proxyPasswords'
 
 /** What the menu-bar icon's menu and panel show: Settings → Status bar, and the names and colours
  * the person gave their networks. Read by both, changed from settings. */
@@ -32,7 +33,14 @@ export function setTrayConfig(
   for (const [id, preference] of Object.entries(networkPreferences ?? {})) {
     if (preference.customName) names[id] = preference.customName
   }
-  config = { prefs, names, networkPreferences: networkPreferences ?? {}, accent, toggles }
+  config = {
+    prefs,
+    names,
+    // Sent on to the menu-bar panel's window.
+    networkPreferences: preferencesForWindow(networkPreferences),
+    accent,
+    toggles
+  }
   for (const listener of listeners) listener()
 }
 

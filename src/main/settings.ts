@@ -26,6 +26,7 @@ import { vpnMigration } from '../shared/vpnDefault'
 import { isProxyAddress } from '../shared/networks'
 import { sanitizeSchedule } from '../shared/schedule'
 import { readJson, updateJson } from './jsonFile'
+import { hasClearPassword, keepSavedPasswords, proxyPasswords } from './proxyPasswords'
 
 function settingsPath(): string {
   return join(app.getPath('userData'), 'app-settings.json')
@@ -56,6 +57,10 @@ function sanitizeProxyConfig(value: unknown): ProxyConfig | undefined {
     typeof value.username === 'string' && value.username.length > 0 ? value.username : undefined
   const password =
     typeof value.password === 'string' && value.password.length > 0 ? value.password : undefined
+  const sealedPassword =
+    typeof value.sealedPassword === 'string' && value.sealedPassword.length > 0
+      ? value.sealedPassword
+      : undefined
 
   return {
     enabled,
@@ -63,7 +68,8 @@ function sanitizeProxyConfig(value: unknown): ProxyConfig | undefined {
     host,
     port,
     ...(username ? { username } : {}),
-    ...(password ? { password } : {})
+    ...(password ? { password } : {}),
+    ...(sealedPassword ? { sealedPassword } : {})
   }
 }
 
@@ -347,7 +353,16 @@ export async function saveSettings(patch: unknown): Promise<void> {
         }
         merged.prefs = prefs
       }
+      if (isRecord(patch) && patch.networkPreferences !== undefined) {
+        merged.networkPreferences = keepSavedPasswords(
+          patch.networkPreferences,
+          base.networkPreferences ?? {}
+        )
+      }
       saved = sanitizeSettings(merged)
+      if (saved.networkPreferences) {
+        saved.networkPreferences = proxyPasswords.seal(saved.networkPreferences)
+      }
       return saved
     })
     if (activeSaves === 1 && saved !== undefined && settingsPath() === file) {
@@ -362,6 +377,12 @@ export async function saveSettings(patch: unknown): Promise<void> {
 export async function migrateVpnDefault(): Promise<void> {
   const patch = vpnMigration(await loadSettings())
   if (patch) await saveSettings(patch)
+}
+
+/** Seals the proxy passwords an older version saved in the clear; any save does it too. */
+export async function sealSavedPasswords(): Promise<void> {
+  const { networkPreferences } = await loadSettings()
+  if (hasClearPassword(networkPreferences)) await saveSettings({})
 }
 
 export async function loadThemeSource(): Promise<ThemeSource> {

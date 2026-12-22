@@ -51,8 +51,9 @@ import { takePendingLink } from '../openLinks'
 import { measureLatencies } from '../network/latency'
 import { NetworkMonitor } from '../network/interfaces'
 import { startRelay } from '../network/relayClients'
+import { preferencesForWindow } from '../proxyPasswords'
 import { systemResolve } from '../network/routes'
-import { relayNetworks } from '../../shared/networks'
+import { relayFallback, relayNetworks } from '../../shared/networks'
 import { AutoScheduler } from '../groups/autoScheduler'
 import { GroupStore } from '../groups/groupStore'
 import { clearLog, log, logFilePath, readLog } from '../logger'
@@ -166,7 +167,8 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
   // connections through the same networks, VPN choice, per-network proxy and DNS (network/relay.ts).
   startRelay({
     networks: () => relayNetworks(networks.current ?? [], manager.networkChoices, networks.useVpn),
-    networkProxy: (id) => manager.networkChoices[id]?.proxy,
+    fallback: () => relayFallback(networks.current ?? [], manager.networkChoices, networks.useVpn),
+    networkProxy: (id) => manager.proxyOf(id),
     resolveHost: (name) => (manager.dnsFor?.(undefined, undefined) ?? systemResolve)(name),
     vpnOn: () => networks.useVpn
   })
@@ -389,7 +391,7 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
         homeDir: getHomeDir(),
         downloadsDir: getDefaultDownloadsDir(),
         themeSource: currentThemeSource(),
-        networkPreferences: settings.networkPreferences ?? {},
+        networkPreferences: preferencesForWindow(settings.networkPreferences),
         downloadsAtOnce: settings.downloadsAtOnce ?? DOWNLOADS_AT_ONCE.default,
         speedLimit: settings.speedLimit,
         slowMode: settings.slowMode ?? false,
@@ -795,9 +797,9 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
             removeGroup: (id) => removeGroup(id),
             addGroupItems: async (id, requests) => ({ failed: await addToGroup(id, requests) }),
             setGroupFileChoice: async (id, fileId, chosen) => groups.choose(id, fileId, chosen),
+            pauseGroup,
             // What the window's Resume does for a group: its paused files go on, and an auto group's
             // planner is let loose on the files still waiting.
-            pauseGroup,
             resumeGroup: async (id) => {
               autoScheduler.activate(id)
               for (const state of manager.groupDownloads(id)) {

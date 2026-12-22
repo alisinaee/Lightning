@@ -31,7 +31,8 @@ import {
   type StartTorrentDownloadRequest,
   type TorrentDownloadState,
   type TorrentFileEntry,
-  type TorrentInfo
+  type TorrentInfo,
+  type ProxyConfig
 } from '../../shared/types'
 import { Limits } from '../network/limits'
 import { selectableNetworks } from '../../shared/networks'
@@ -78,6 +79,7 @@ import { planBlocks, planDownload, planPieces } from './plan'
 import { restoreBlocks, restorePieces, saveBlocks, type SavedBlocks } from './savedProgress'
 import { chosenFiles, finishedFiles, wantedPieces } from './torrent/files'
 import { splitUrlCredentials } from '../../shared/requestHeaders'
+import { proxyPasswords } from '../proxyPasswords'
 import { sealRequest, unsealInPlace } from '../secrets'
 import { hashFile } from './checksum'
 import { probeUrl } from './probe'
@@ -210,9 +212,14 @@ export class DownloadManager {
     addFinishedSource(() => this.removeMissingFinished())
   }
 
-  /** Each network's own settings (switched off, proxy), as last saved. */
+  /** Each network's own settings, as last saved. */
   get networkChoices(): NetworkPreferences {
     return this.networkPreferences
+  }
+
+  /** A network's own proxy, its password opened for the connection. */
+  proxyOf(networkId: string): ProxyConfig | undefined {
+    return proxyPasswords.open(this.networkPreferences[networkId]?.proxy)
   }
 
   /** Takes up what the user set: how many run at once, and the limits. One running past a
@@ -531,7 +538,7 @@ export class DownloadManager {
       failNetwork: (network, message) => this.failNetwork(runtime, network, message),
       scheduleUpdate: () => this.scheduleUpdate(runtime),
       resolveHost: (name) => this.resolverFor(runtime.state)(name),
-      getProxyForInterface: (networkId) => this.networkPreferences[networkId]?.proxy,
+      getProxyForInterface: (networkId) => this.proxyOf(networkId),
       refreshLink: () => this.refreshLink(runtime)
     }
     const runtime: HttpDownloadRuntime = Object.assign(target, this.runtimeFields(), {
@@ -1251,7 +1258,7 @@ export class DownloadManager {
     if (!network) return 'unknown'
     const connection = new StreamConnection(() => network, {
       timeoutMs: stallTimeoutMs(),
-      proxy: () => this.networkPreferences[network.id]?.proxy
+      proxy: () => this.proxyOf(network.id)
     })
     try {
       return await compareSamples(runtime, url, headers, connection)

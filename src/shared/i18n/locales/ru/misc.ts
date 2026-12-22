@@ -112,6 +112,10 @@ export default {
   'Open the logs': 'Открыть журналы',
   'PROXY · {type}': 'ПРОКСИ · {type}',
   Password: 'Пароль',
+  'Saved password': 'Сохранённый пароль',
+  'Clear saved password': 'Удалить сохранённый пароль',
+  'Enter the password again. The saved one is only used for the proxy and username it was saved for.':
+    'Введите пароль ещё раз. Сохранённый используется только для того прокси и имени пользователя, для которых он был сохранён.',
   'Paste a web or magnet link in the top field, then press Download at the bottom right to start it. Download later keeps it waiting instead.':
     'Вставьте веб-ссылку или magnet-ссылку в верхнее поле и нажмите «Загрузить» внизу, чтобы начать. «Загрузить позже» оставит её в ожидании.',
   'Paste the link, then Download': 'Вставьте ссылку и нажмите «Загрузить»',

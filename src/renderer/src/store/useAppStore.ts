@@ -1,3 +1,4 @@
+import { sameProxyEndpoint } from '@shared/proxy'
 import { CLIPBOARD_OFFER_MS } from '@shared/clipboardLinks'
 import { connectionsOnly, isVpn } from '@shared/networks'
 import type { FileKind } from '@shared/fileKind'
@@ -17,7 +18,8 @@ import type {
   SettingsPush,
   StatusBarPrefs,
   ThemeSource,
-  UpdateInfo
+  UpdateInfo,
+  ProxyConfig
 } from '@shared/types'
 import { create } from 'zustand'
 
@@ -288,7 +290,16 @@ interface AppStore {
   closeLimitsDialog: () => void
 }
 
-// Settings saved by the main process, read once before the first paint (see InitialState).
+/** A proxy as the window keeps it once saved: whether it has a password, as main decides it (see
+ * keepSavedPasswords): none sent keeps the one saved for the same proxy and username. */
+function withoutPassword(
+  { password, ...proxy }: ProxyConfig,
+  before: ProxyConfig | undefined
+): ProxyConfig {
+  const kept = before?.hasPassword === true && sameProxyEndpoint(before, proxy)
+  return { ...proxy, hasPassword: password === undefined ? kept : password !== '' }
+}
+
 // Finished ids, built once per history list: every progress push checks it.
 const historyIdCache = new WeakMap<FinishedDownload[], Set<string>>()
 function historyIds(history: FinishedDownload[]): Set<string> {
@@ -300,6 +311,7 @@ function historyIds(history: FinishedDownload[]): Set<string> {
   return ids
 }
 
+// Settings saved by the main process, read once before the first paint (see InitialState).
 const initial = window.lightning.initialState
 
 /** Every setting changes optimistically: the store is updated first so the UI feels instant,
@@ -455,12 +467,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   // An explicit `undefined` in `patch` clears that field; main drops an entry left with neither.
   setNetworkPreference: (id, patch) => {
-    const networkPreferences = {
-      ...get().networkPreferences,
-      [id]: { ...get().networkPreferences[id], ...patch }
-    }
-    set({ networkPreferences })
-    persist({ networkPreferences })
+    const preferences = get().networkPreferences
+    const preference = { ...preferences[id], ...patch }
+    // A password typed goes to main, which encrypts it: the window keeps only that there is one,
+    // and what it sends later, with none, keeps it.
+    const shown = preference.proxy
+      ? { ...preference, proxy: withoutPassword(preference.proxy, preferences[id]?.proxy) }
+      : preference
+    set({ networkPreferences: { ...preferences, [id]: shown } })
+    persist({ networkPreferences: { ...preferences, [id]: preference } })
   },
 
   setThemeSource: (themeSource) => {

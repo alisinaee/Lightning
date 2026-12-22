@@ -315,7 +315,13 @@ export interface ProxyConfig {
   host: string
   port: number
   username?: string
+  /** In the clear: typed just now, or opened for a connection. From a window it is a new one, ''
+   * to clear the saved one, or left out to keep it (see main/proxyPasswords.ts). */
   password?: string
+  /** The password as app-settings.json keeps it, sealed by the OS keychain. Main only. */
+  sealedPassword?: string
+  /** A password is saved: all a window is told of it. */
+  hasPassword?: boolean
 }
 
 export type DataLimitPeriod = 'day' | 'week' | 'month'

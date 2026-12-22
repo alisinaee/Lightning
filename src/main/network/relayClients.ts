@@ -3,13 +3,8 @@ import type { ProxyConfig } from '../../shared/types'
 import { prefsOf, loadSettings } from '../settings'
 import { proxyArg as tdlProxyArg } from '../telegram/tdlBinary'
 import { proxyArg as ytDlpProxyArg } from '../youtube/binary'
-import {
-  NetworkRelay,
-  parsePacResult,
-  parseProxyUrl,
-  type RelayClient,
-  type RelayDeps
-} from './relay'
+import { NetworkRelay, type RelayClient, type RelayDeps } from './relay'
+import { parsePacResult, parseProxyUrl } from './relayAddress'
 import { log } from '../logger'
 
 // The Electron side of the relay (relay.ts): the one relay main runs, the proxy each client
@@ -55,6 +50,11 @@ export function startRelay(
 ): NetworkRelay {
   const { vpnOn, ...rest } = deps
   shared = new NetworkRelay({
+    onFallback: (client, host, network) =>
+      log.info(
+        'network',
+        `${client}: ${host} can't be reached on the chosen networks, going through ${network.displayName}`
+      ),
     ...rest,
     upstream: (client, host, port) => upstream(client, host, port, vpnOn)
   })

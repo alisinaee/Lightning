@@ -5,11 +5,13 @@ import {
   type Server,
   type ServerResponse
 } from 'node:http'
-import { connect, isIP, type AddressInfo, type Socket } from 'node:net'
+import { isIP, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import type { NetworkInterfaceInfo, ProxyConfig } from '../../shared/types'
-import { connectOnInterface, systemResolve, targetHost, type ResolveHost } from './routes'
-import { createProxyConnection } from './proxyTunnel'
+import { parseAuthority } from './relayAddress'
+import { abortError, defaultDial, type Dial } from './relayDial'
+import { firstAnswer, joinTunnel } from './relayTunnel'
+import { systemResolve, targetHost, type ResolveHost } from './routes'
 
 // yt-dlp (YouTube, Spotify's audio, SoundCloud), tdl (Telegram) and Spotify's own requests run
 // outside the download engine, so they can't pin their sockets to a network the way a download
@@ -20,23 +22,28 @@ import { createProxyConnection } from './proxyTunnel'
 //
 // All connections go out on the first network that works, not spread across several: a YouTube
 // media link is signed for the address that asked for it, so a second network would be refused.
+//
+// A site blocked on the chosen networks (YouTube on a censored line) is reached through the VPN
+// tunnels even while "Use VPN" is off: they are the fallback, tried when every chosen network
+// fails to connect, or connects and is cut off before the site answers (a TLS reset). The client
+// then stays on the network that worked for a while, so one run keeps one exit address.
+//
+// relayAddress.ts reads the addresses, relayDial.ts opens one connection, and relayTunnel.ts
+// carries a tunnel's bytes; this file picks the way out and serves the clients.
 
-const CONNECT_TIMEOUT_MS = 15_000
 /** A network that just failed is tried last for this long, so a dead one doesn't cost every
  * connection its timeout. */
 const FAILED_PENALTY_MS = 30_000
+/** A TLS hello left without any answer this long may be dropped by a blocking network: the next
+ * way out, when there is one, is tried beside it, and the first to answer is used. A VPN can take
+ * this long to reach a new host, so the slow connection is not given up. */
+const FIRST_REPLY_TIMEOUT_MS = 10_000
+/** After a client was moved to another network, it goes out there first for this long, renewed on
+ * every use: YouTube's media links only work from the address that asked for them. */
+const STAY_MS = 10 * 60_000
 
 /** Who is asking: each has its own proxy rules (see `upstream`). */
 export type RelayClient = 'youtube' | 'spotify' | 'telegram'
-
-/** One way out for a connection: a network, through a proxy or not. */
-export type Dial = (
-  network: NetworkInterfaceInfo | undefined,
-  host: string,
-  port: number,
-  proxy: ProxyConfig | undefined,
-  signal: AbortSignal
-) => Promise<Socket>
 
 export interface RelayDeps {
   /** The networks to use now, best first. Empty: connect the way the system would. */
@@ -45,129 +52,57 @@ export interface RelayDeps {
   networkProxy(id: string): ProxyConfig | undefined
   /** The proxy `client` should go through to reach host:port, if any. */
   upstream(client: RelayClient, host: string, port: number): Promise<ProxyConfig | undefined>
+  /** Where to go when every network of `networks` failed to reach a host, or reached it and was
+   * cut off before it answered: the VPN tunnels left out while "Use VPN" is off. */
+  fallback?(): NetworkInterfaceInfo[]
+  /** Told when `client` starts going out through the fallback. */
+  onFallback?(client: RelayClient, host: string, network: NetworkInterfaceInfo): void
   resolveHost?: ResolveHost
   /** Test seam: how a single connection is opened. */
   dial?: Dial
+  /** Test seam: FIRST_REPLY_TIMEOUT_MS. */
+  firstReplyTimeoutMs?: number
+}
+
+/** One way out: a network (none: the way the system would connect), and whether it is a fallback
+ * rather than one of the chosen networks. */
+interface Route {
+  network: NetworkInterfaceInfo | undefined
+  fallback: boolean
+}
+
+/** A connection that is open, the route it took, and the routes still left to try after it. */
+interface Opened {
+  socket: Socket
+  route: Route
+  rest: Route[]
+}
+
+/** The network a client was moved to, and until when it goes out there first. */
+interface Stay {
+  networkId: string
+  /** It is a fallback, reached because no chosen network would do. */
+  fallback: boolean
+  /** The chosen networks at the time: choosing others in the Networks menu ends the stay. */
+  chosen: string
+  until: number
 }
 
 const isLoopback = (host: string): boolean =>
   host === 'localhost' || host === '::1' || host.startsWith('127.')
 
-const abortError = (): DOMException => new DOMException('Aborted', 'AbortError')
-
-/** A proxy written as a URL (`socks5://user:pass@host:1080`, `http://host:8080`), or undefined
- * when it isn't one this relay can go through. */
-export function parseProxyUrl(text: string | undefined): ProxyConfig | undefined {
-  if (!text?.trim()) return undefined
-  let url: URL
-  try {
-    url = new URL(text.trim())
-  } catch {
-    return undefined
-  }
-  const scheme = url.protocol.replace(/:$/, '').toLowerCase()
-  const type =
-    scheme === 'socks5' || scheme === 'socks5h' || scheme === 'socks'
-      ? 'socks5'
-      : scheme === 'socks4' || scheme === 'socks4a'
-        ? 'socks4'
-        : scheme === 'http' || scheme === 'https'
-          ? scheme
-          : undefined
-  const host = targetHost(url)
-  if (!type || !host) return undefined
-  const fallbackPort = type === 'http' ? 80 : type === 'https' ? 443 : 1080
-  return {
-    enabled: true,
-    type,
-    host,
-    port: url.port ? Number(url.port) : fallbackPort,
-    username: url.username ? decodeURIComponent(url.username) : undefined,
-    password: url.password ? decodeURIComponent(url.password) : undefined
-  }
-}
-
-/** The first proxy in a PAC answer (`PROXY h:p; DIRECT`, `SOCKS5 h:p`), or undefined for DIRECT. */
-export function parsePacResult(text: string): ProxyConfig | undefined {
-  const first = text.split(';')[0]?.trim() ?? ''
-  const [kind = '', address = ''] = first.split(/\s+/)
-  const scheme = {
-    PROXY: 'http',
-    HTTP: 'http',
-    HTTPS: 'https',
-    SOCKS: 'socks5',
-    SOCKS5: 'socks5',
-    SOCKS4: 'socks4'
-  }[kind.toUpperCase()]
-  return scheme && address ? parseProxyUrl(`${scheme}://${address}`) : undefined
-}
-
-/** host:port of a CONNECT request, IPv6 in brackets. */
-export function parseAuthority(text: string | undefined): { host: string; port: number } | null {
-  const match = /^(?:\[([^\]]+)\]|([^:[\]]+)):(\d{1,5})$/.exec(text ?? '')
-  if (!match) return null
-  const port = Number(match[3])
-  if (port < 1 || port > 65535) return null
-  return { host: match[1] ?? match[2], port }
-}
-
-const defaultDial =
-  (resolveHost: ResolveHost): Dial =>
-  async (network, host, port, proxy, signal) => {
-    if (network) {
-      return connectOnInterface(
-        network,
-        host,
-        port,
-        null,
-        CONNECT_TIMEOUT_MS,
-        signal,
-        resolveHost,
-        proxy
-      )
-    }
-    if (proxy) {
-      return (await createProxyConnection(
-        undefined,
-        host,
-        port,
-        false,
-        proxy,
-        undefined,
-        signal
-      )) as Socket
-    }
-    return new Promise<Socket>((resolve, reject) => {
-      const socket = connect({ host, port })
-      const timer = setTimeout(
-        () => fail(new Error('Connection stalled: could not connect')),
-        CONNECT_TIMEOUT_MS
-      )
-      const fail = (error: Error): void => {
-        clearTimeout(timer)
-        signal.removeEventListener('abort', onAbort)
-        socket.destroy()
-        reject(error)
-      }
-      const onAbort = (): void => fail(abortError())
-      signal.addEventListener('abort', onAbort, { once: true })
-      socket.once('error', fail)
-      socket.once('connect', () => {
-        clearTimeout(timer)
-        signal.removeEventListener('abort', onAbort)
-        socket.off('error', fail)
-        resolve(socket)
-      })
-    })
-  }
-
 export class NetworkRelay {
   private readonly servers = new Map<RelayClient, Promise<{ server: Server; port: number }>>()
   private readonly failedAt = new Map<string, number>()
+  private readonly stays = new Map<RelayClient, Stay>()
+  /** Clients' sockets handed over by CONNECT, which the server no longer closes itself. */
+  private readonly tunnels = new Set<Duplex>()
   private readonly dial: Dial
+  private readonly firstReplyTimeoutMs: number
 
   constructor(private readonly deps: RelayDeps) {
     this.dial = deps.dial ?? defaultDial(deps.resolveHost ?? systemResolve)
+    this.firstReplyTimeoutMs = deps.firstReplyTimeoutMs ?? FIRST_REPLY_TIMEOUT_MS
   }
 
   /** `http://127.0.0.1:port` of the relay for `client`, started on first use. */
@@ -176,43 +111,127 @@ export class NetworkRelay {
     return `http://127.0.0.1:${port}`
   }
 
-  /** A connection to host:port for `client`, out through the first chosen network that answers. */
+  /** A connection to host:port for `client`, out through the first chosen network that answers,
+   * or the fallback when none does. */
   async open(
     client: RelayClient,
     host: string,
     port: number,
     signal: AbortSignal
   ): Promise<Socket> {
-    if (isLoopback(host)) return this.dial(undefined, host, port, undefined, signal)
+    const opened = await this.openOn(client, host, port, this.routes(client, host), signal)
+    this.settled(client, host, opened.route, false)
+    return opened.socket
+  }
+
+  /** The ways out for a connection, best first: the chosen networks (a recently failed one last),
+   * then the fallback. The network `client` is staying on comes before them all, unless it just
+   * failed. */
+  private routes(client: RelayClient, host: string): Route[] {
+    if (isLoopback(host)) return [{ network: undefined, fallback: false }]
     const now = Date.now()
     const recent = (id: string): boolean =>
       now - (this.failedAt.get(id) ?? -Infinity) < FAILED_PENALTY_MS
     const listed = this.deps.networks()
-    const ordered = [...listed.filter((n) => !recent(n.id)), ...listed.filter((n) => recent(n.id))]
-    if (ordered.length === 0) {
-      return this.dial(undefined, host, port, await this.deps.upstream(client, host, port), signal)
-    }
+    const known = new Set(listed.map((network) => network.id))
+    const spare = (this.deps.fallback?.() ?? []).filter((network) => !known.has(network.id))
+    const routes: Route[] = [
+      ...listed.filter((network) => !recent(network.id)),
+      ...listed.filter((network) => recent(network.id))
+    ].map((network) => ({ network, fallback: false }))
+    if (routes.length === 0) routes.push({ network: undefined, fallback: false })
+    routes.push(...spare.map((network) => ({ network, fallback: true })))
+
+    const stay = this.stayOf(client)
+    const at = routes.findIndex(({ network }) => network && network.id === stay?.networkId)
+    if (at > 0 && !recent(stay!.networkId)) routes.unshift(...routes.splice(at, 1))
+    return routes
+  }
+
+  /** The chosen networks, to tell when the person has chosen others. */
+  private chosenKey(): string {
+    return this.deps
+      .networks()
+      .map((network) => network.id)
+      .join(' ')
+  }
+
+  /** Where `client` is staying now: not past its time, and only while that network is there (a VPN
+   * that reconnects comes back as another one). */
+  private stayOf(client: RelayClient): Stay | undefined {
+    const stay = this.stays.get(client)
+    if (!stay || Date.now() >= stay.until || stay.chosen !== this.chosenKey()) return undefined
+    const there = [...this.deps.networks(), ...(this.deps.fallback?.() ?? [])]
+    return there.some((network) => network.id === stay.networkId) ? stay : undefined
+  }
+
+  /** The proxy for a connection: the network's own when it is switched on, else the client's. */
+  private async proxyFor(
+    client: RelayClient,
+    host: string,
+    port: number,
+    network: NetworkInterfaceInfo | undefined
+  ): Promise<ProxyConfig | undefined> {
+    if (isLoopback(host)) return undefined
+    const own = network && this.deps.networkProxy(network.id)
+    return own?.enabled ? own : this.deps.upstream(client, host, port)
+  }
+
+  /** Opens host:port on the first of `routes` that connects. */
+  private async openOn(
+    client: RelayClient,
+    host: string,
+    port: number,
+    routes: Route[],
+    signal: AbortSignal
+  ): Promise<Opened> {
     let lastError: unknown = new Error('Connection failed')
-    for (const network of ordered) {
+    for (const [index, route] of routes.entries()) {
       if (signal.aborted) throw abortError()
+      const { network } = route
       try {
-        const proxy =
-          this.deps.networkProxy(network.id) ?? (await this.deps.upstream(client, host, port))
+        const proxy = await this.proxyFor(client, host, port, network)
         const socket = await this.dial(network, host, port, proxy, signal)
-        this.failedAt.delete(network.id)
-        return socket
+        if (network) this.failedAt.delete(network.id)
+        return { socket, route, rest: routes.slice(index + 1) }
       } catch (error) {
         if (signal.aborted) throw error
-        this.failedAt.set(network.id, Date.now())
+        if (network) this.failedAt.set(network.id, Date.now())
         lastError = error
       }
     }
     throw lastError
   }
 
+  /** A connection for `client` is in use on `route`. One on the fallback, or on a network it was
+   * moved to because another cut it off, keeps the client there. Nothing takes it off early: a
+   * run's other connections may still be open there, and a host that works on the first network
+   * would otherwise switch the exit under them. Only needing the fallback does, as no chosen
+   * network would do then. */
+  private settled(
+    client: RelayClient,
+    host: string,
+    { network, fallback }: Route,
+    cutOff: boolean
+  ): void {
+    if (!network) return
+    const stay = this.stayOf(client)
+    const staying = stay?.networkId === network.id
+    const moves = stay ? fallback && !stay.fallback : fallback || cutOff
+    if (!staying && !moves) return
+    this.stays.set(client, {
+      networkId: network.id,
+      fallback,
+      chosen: this.chosenKey(),
+      until: Date.now() + STAY_MS
+    })
+    if (!staying && fallback) this.deps.onFallback?.(client, host, network)
+  }
+
   async close(): Promise<void> {
     const running = [...this.servers.values()]
     this.servers.clear()
+    for (const socket of this.tunnels) socket.destroy()
     await Promise.all(
       running.map(async (entry) => {
         const { server } = await entry.catch(() => ({ server: null }))
@@ -255,35 +274,42 @@ export class NetworkRelay {
     head: Buffer
   ): Promise<void> {
     socket.on('error', () => socket.destroy())
+    this.tunnels.add(socket)
+    socket.once('close', () => this.tunnels.delete(socket))
     const target = parseAuthority(req.url)
     if (!target) {
       socket.end('HTTP/1.1 400 Bad Request\r\n\r\n')
       return
     }
+    const { host, port } = target
     const controller = new AbortController()
     const onGone = (): void => controller.abort()
     socket.once('close', onGone)
-    let upstream: Socket
+    let opened: Opened
     try {
-      upstream = await this.open(client, target.host, target.port, controller.signal)
+      opened = await this.openOn(client, host, port, this.routes(client, host), controller.signal)
     } catch {
+      socket.off('close', onGone)
       if (!socket.destroyed) socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
       return
-    } finally {
-      socket.off('close', onGone)
     }
     if (socket.destroyed) {
-      upstream.destroy()
+      opened.socket.destroy()
       return
     }
-    upstream.setNoDelay(true)
     socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-    if (head.length > 0) upstream.write(head)
-    upstream.on('error', () => socket.destroy())
-    upstream.once('close', () => socket.destroy())
-    socket.once('close', () => upstream.destroy())
-    upstream.pipe(socket)
-    socket.pipe(upstream)
+
+    const answer = await firstAnswer(
+      socket,
+      head,
+      opened,
+      ({ rest }) => this.openOn(client, host, port, rest, controller.signal),
+      this.firstReplyTimeoutMs
+    )
+    socket.off('close', onGone)
+    if (!answer) return
+    this.settled(client, host, answer.opened.route, answer.cutOff)
+    joinTunnel(socket, answer.opened.socket, answer.first)
   }
 
   /** A plain-HTTP request in absolute form (`GET http://host/path`), passed on unchanged. */

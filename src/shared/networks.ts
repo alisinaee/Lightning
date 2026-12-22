@@ -79,3 +79,16 @@ export function relayNetworks<T extends Pick<NetworkInterfaceInfo, 'id' | 'kind'
   const tunnels = useVpn || chosen.length === 0 ? interfaces.filter(isVpn) : []
   return [...tunnels, ...chosen]
 }
+
+/** Where the relay turns when every network of `relayNetworks` fails to reach a site, or reaches
+ * it and is cut off before an answer (a site blocked there): the VPN tunnels left out because
+ * "Use VPN" is off. Before the relay, yt-dlp went through them like everything else not pinned to
+ * a network, so a site that only opens through the VPN still opens. */
+export function relayFallback<T extends Pick<NetworkInterfaceInfo, 'id' | 'kind'>>(
+  interfaces: T[],
+  preferences: NetworkPreferences,
+  useVpn: boolean
+): T[] {
+  const used = new Set(relayNetworks(interfaces, preferences, useVpn).map((item) => item.id))
+  return interfaces.filter((item) => isVpn(item) && !used.has(item.id))
+}

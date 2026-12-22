@@ -112,6 +112,10 @@ export default {
   'Open the logs': 'باز کردن گزارش‌ها',
   'PROXY · {type}': 'پروکسی · {type}',
   Password: 'گذرواژه',
+  'Saved password': 'گذرواژه‌ی ذخیره‌شده',
+  'Clear saved password': 'پاک کردن گذرواژه‌ی ذخیره‌شده',
+  'Enter the password again. The saved one is only used for the proxy and username it was saved for.':
+    'گذرواژه را دوباره وارد کنید. گذرواژه‌ی ذخیره‌شده فقط برای همان پروکسی و نام کاربری‌ای استفاده می‌شود که برایش ذخیره شده است.',
   'Paste a web or magnet link in the top field, then press Download at the bottom right to start it. Download later keeps it waiting instead.':
     'یک پیوند وب یا مگنت را در فیلد بالا بچسبانید، سپس برای شروع «دانلود» را در پایین بزنید. «دانلود بعداً» آن را در انتظار نگه می‌دارد.',
   'Paste the link, then Download': 'پیوند را بچسبانید، سپس دانلود کنید',
