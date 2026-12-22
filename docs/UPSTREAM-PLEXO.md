@@ -84,7 +84,27 @@ the commits that were skipped on purpose with the reason.
 
 ## Status
 
-- Last upstream commit reviewed: `a5f9720` (Plexo `main`, 2026-12-08)
+- Last upstream commit reviewed: `31ac18d` (Plexo `main`, 2026-12-20)
+- Reviewed on 2026-12-22. Ported by hand: `35f4fa2` (manifests and settings are flushed to disk
+  before they replace the old copy, and a damaged or missing manifest is restored from the
+  checkpoint beside it). Ours differs: the reading is in `readManifest` in `downloadManager.ts`.
+  `f2101a7` (undecodable `filename*`) is Plexo's merge of pull request #328, already ours.
+  Skipped: `407ac16` (torrents saved to a Windows drive root: we ship macOS only), `31ac18d`
+  (category folders) and `7869937` (launch at login), which are features, and `eca498b`
+  (localization: we have our own). Bundled cores: yt-dlp moved to `2026.12.12`; tdl `v0.20.4` is
+  still the latest release; the Spotify web-player TOTP secret is still version 61. npm dependencies
+  moved to the newest versions inside their ranges (Electron `44.13.3`); major upgrades were not
+  taken.
+- Previously reviewed: `a5f9720` (Plexo `main`, 2026-12-08)
+- Checked again on 2026-12-11: no new commits. Ported by hand from Plexo's open pull request #328
+  (`343e98e`, not merged there yet): a `filename*` that can't be decoded no longer hides a usable
+  `filename=`. Ported by hand at the user's request: `219755f` (proxy passwords sealed,
+  in `src/main/proxyPasswords.ts`). Ours differs: a password is opened when a connection uses the
+  proxy, not when the settings load, as the keychain can prompt; the menu-bar panel is not sent them
+  either; without a keychain they stay as they are, like a download's sign-in, instead of lasting
+  only until the app quits. Of `d4d3168`, only its lower limit of 4 downloads at once is not ours; sharing Auto streams is.
+  Bundled cores are still the latest (yt-dlp `2026.12.06`, tdl `v0.20.4`); npm: Playwright
+  `1.66.0`, react-virtual `3.14.34`, `@types/node` `22.20.8`.
 - Reviewed on 2026-12-09. Nothing to port: `a5f9720` is a sponsor slot on Plexo's landing page
   (their product). Bundled cores: yt-dlp `2026.12.06` and tdl `v0.20.4` are still the latest
   releases; the Spotify web-player TOTP secret is still version 61. npm dependencies moved to the
