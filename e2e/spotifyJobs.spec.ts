@@ -231,6 +231,8 @@ test('50 tracks, concurrency 3: all done, never more than 3 at once, real verify
   expect(f.concurrent.max).toBeGreaterThan(1)
   expect(summary.bytes).toBeGreaterThan(0)
 
+  // The playlist and the saves come just after the job shows as completed; this comes last.
+  await waitFor(() => h.finished.length > 0, 5_000)
   const files = await filesIn(summary.dir)
   expect(files.filter((n) => n.endsWith('.opus'))).toHaveLength(50)
   expect(files.filter((n) => n.includes('.lightning-tmp'))).toEqual([])
@@ -616,6 +618,7 @@ test('a no-match on YouTube falls through to SoundCloud, which is recorded as th
     'all'
   )
   await waitFor(() => job(h, jobId).status === 'completed')
+  await waitFor(() => h.finished.length > 0, 5_000) // the last state is saved by then
 
   // Track 0: YouTube said no, SoundCloud supplied it. Track 1: YouTube. Track 2: nobody.
   expect(youtube.calls).toHaveLength(3)

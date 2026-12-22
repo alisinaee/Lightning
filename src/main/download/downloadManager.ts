@@ -7,7 +7,7 @@ import { AUTO_RETRY_ATTEMPTS, autoRetryDelaySeconds, isTransientFailure } from '
 import type { KnownDownload } from '../../shared/duplicates'
 import { redactUrl } from '../../shared/urlTools'
 import { randomUUID } from 'node:crypto'
-import { readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join, sep } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { app, Notification, powerSaveBlocker, shell } from 'electron'
@@ -70,6 +70,7 @@ import { compareSamples, pickedStreams, splittable } from './httpHelpers'
 import {
   isCurrentManifest,
   isNotFound,
+  isOtherVersion,
   partialLeftovers,
   type PersistedDownload,
   type PersistedState
@@ -79,6 +80,7 @@ import { planBlocks, planDownload, planPieces } from './plan'
 import { restoreBlocks, restorePieces, saveBlocks, type SavedBlocks } from './savedProgress'
 import { chosenFiles, finishedFiles, wantedPieces } from './torrent/files'
 import { splitUrlCredentials } from '../../shared/requestHeaders'
+import { renameWithRetry, writeDurably } from '../jsonFile'
 import { proxyPasswords } from '../proxyPasswords'
 import { sealRequest, unsealInPlace } from '../secrets'
 import { hashFile } from './checksum'
@@ -582,6 +584,39 @@ export class DownloadManager {
     return runtime
   }
 
+  /** The saved manifest of download `id`. A crash can leave it missing, garbled or damaged into
+   * something that still parses (`{}`) while the checkpoint that was about to replace it is whole:
+   * that one then takes its place. Another version's manifest is not damage, and is returned as it
+   * is, checkpoint or not. Throws when neither can be read. */
+  private async readManifest(id: string): Promise<unknown> {
+    const path = this.manifestPath(id)
+    const temporaryPath = `${path}.tmp`
+    let persisted: unknown
+    let unreadable: unknown = null
+    try {
+      persisted = JSON.parse(await readFile(path, 'utf-8'))
+    } catch (error) {
+      if (!(error instanceof SyntaxError || isNotFound(error))) throw error
+      unreadable = error
+    }
+    if (unreadable !== null || !(isCurrentManifest(persisted, id) || isOtherVersion(persisted))) {
+      const checkpoint: unknown = await readFile(temporaryPath, 'utf-8')
+        .then((text) => JSON.parse(text))
+        .catch((error: unknown) => {
+          // None left, which is the usual case, or one cut short: no checkpoint either way.
+          if (isNotFound(error) || error instanceof SyntaxError) return undefined
+          throw error
+        })
+      if (isCurrentManifest(checkpoint, id)) {
+        await renameWithRetry(temporaryPath, path)
+        return checkpoint
+      }
+      if (unreadable !== null) throw unreadable
+    }
+    await rm(temporaryPath, { force: true }).catch(() => {})
+    return persisted
+  }
+
   private async restorePersistedDownloads(): Promise<void> {
     let entries: string[]
     try {
@@ -593,10 +628,9 @@ export class DownloadManager {
     const restored: DownloadRuntime[] = []
     await Promise.all(
       entries.map(async (id) => {
-        await rm(`${this.manifestPath(id)}.tmp`, { force: true }).catch(() => {})
         let persisted: unknown
         try {
-          persisted = JSON.parse(await readFile(this.manifestPath(id), 'utf-8'))
+          persisted = await this.readManifest(id)
         } catch (error) {
           // No manifest, or a garbled one: nothing can bring it back. Any other read error (a
           // drive not mounted, a permission) may pass, and is left for the next launch.
@@ -2357,8 +2391,9 @@ export class DownloadManager {
           await runtime.file.sync()
         }
         await ensureDirectory(dir)
-        await writeFile(temporaryPath, serialized, 'utf-8')
-        await rename(temporaryPath, path)
+        // Flushed before it takes the manifest's place: see writeDurably.
+        await writeDurably(temporaryPath, serialized)
+        await renameWithRetry(temporaryPath, path)
       })
     runtime.persistenceChain = operation.catch(() => {
       // Routine progress checkpoints are best-effort. Publication intent is required.

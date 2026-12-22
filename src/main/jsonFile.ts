@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -25,7 +25,7 @@ async function readJsonNow(path: string): Promise<unknown> {
 
 /** On Windows, antivirus/indexers/sync clients briefly hold files open, which fails a rename
  * over them — worth a few short retries before giving up on the save. */
-async function renameWithRetry(from: string, to: string): Promise<void> {
+export async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await rename(from, to)
@@ -34,6 +34,21 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
       if (attempt >= 4 || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? '')) throw error
       await sleep(50 * (attempt + 1))
     }
+  }
+}
+
+/** Writes `text` to `path` and flushes it before returning, for a file about to be renamed over
+ * a good one. Without the flush, a crash or power cut soon after the rename can leave that name
+ * on bytes that never reached the disk, which reads back as corrupt. Flushed first, the name holds
+ * either the old contents or the new ones. Which of the two is not promised: the rename itself may
+ * not have reached the disk yet. */
+export async function writeDurably(path: string, text: string): Promise<void> {
+  const handle = await open(path, 'w')
+  try {
+    await handle.writeFile(text, 'utf-8')
+    await handle.sync()
+  } finally {
+    await handle.close()
   }
 }
 
@@ -49,7 +64,7 @@ export function updateJson(path: string, update: (current: unknown) => unknown):
       const temporaryPath = `${path}.${process.pid}.tmp`
       // The first save may be what makes its folder.
       await mkdir(dirname(path), { recursive: true })
-      await writeFile(temporaryPath, JSON.stringify(value, null, 2), 'utf-8')
+      await writeDurably(temporaryPath, JSON.stringify(value, null, 2))
       await renameWithRetry(temporaryPath, path)
     })
   writeChains.set(path, next)

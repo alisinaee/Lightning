@@ -32,6 +32,12 @@ export function isCurrentManifest(value: unknown, id: string): value is Persiste
   return manifest?.version === 7 && manifest.state?.id === id
 }
 
+/** A manifest another version of Lightning wrote: whole, but not one this version reads. */
+export function isOtherVersion(value: unknown): boolean {
+  const version = (value as { version?: unknown } | null)?.version
+  return typeof version === 'number' && version !== 7
+}
+
 /**
  * Where a saved download that can't be restored kept its partial data beside its destination:
  * only what is unmistakably Lightning's, so that a damaged manifest can never point it at a real file.

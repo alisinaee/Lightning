@@ -92,6 +92,134 @@ test.describe('persisted state on disk @smoke', () => {
     await lightning.waitForHttpStatus('completed')
   })
 
+  // What a crash while a checkpoint takes the manifest's place can leave: the manifest's name
+  // holding nothing readable, and the whole checkpoint still beside it.
+  for (const damage of ['zeroed', 'missing'] as const) {
+    test(`a ${damage} manifest is restored from the checkpoint beside it`, async ({
+      lightning,
+      serve,
+      dirs
+    }) => {
+      const { id } = await pausedDownload(lightning, serve)
+      await lightning.quit()
+      const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+      const saved = await readFile(manifestPath)
+      await writeFile(`${manifestPath}.tmp`, saved)
+      if (damage === 'zeroed') await writeFile(manifestPath, Buffer.alloc(saved.length))
+      else await rm(manifestPath)
+      await lightning.launch()
+
+      const restored = await lightning.currentHttp()
+      expect(restored?.id).toBe(id)
+      expect(restored?.status).toBe('paused')
+      expect(restored?.bytesDownloaded).toBeGreaterThan(0)
+      // The checkpoint is the manifest now, not a second copy.
+      expect(JSON.parse(await readFile(manifestPath, 'utf-8')).state.id).toBe(id)
+      expect(existsSync(`${manifestPath}.tmp`)).toBe(false)
+
+      await lightning.api.resumeDownload(id)
+      await lightning.waitForHttpStatus('completed')
+    })
+  }
+
+  test('a manifest damaged into something that still parses is restored from the checkpoint', async ({
+    lightning,
+    serve,
+    dirs
+  }) => {
+    const { id } = await pausedDownload(lightning, serve)
+    await lightning.quit()
+    const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+    await writeFile(`${manifestPath}.tmp`, await readFile(manifestPath))
+    await writeFile(manifestPath, '{}')
+    await lightning.launch()
+
+    expect((await lightning.currentHttp())?.id).toBe(id)
+    expect(JSON.parse(await readFile(manifestPath, 'utf-8')).state.id).toBe(id)
+    expect(existsSync(`${manifestPath}.tmp`)).toBe(false)
+    await lightning.api.resumeDownload(id)
+    await lightning.waitForHttpStatus('completed')
+  })
+
+  test('another version’s manifest is cleared, whatever checkpoint lies beside it', async ({
+    lightning,
+    serve,
+    dirs
+  }) => {
+    const { id } = await pausedDownload(lightning, serve)
+    const destinationPath = (await lightning.currentHttp())!.destinationPath
+    await lightning.quit()
+    const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+    await writeFile(`${manifestPath}.tmp`, await readFile(manifestPath))
+    // A layout this version doesn't read: not damage, so the checkpoint doesn't stand in for it.
+    await writeFile(
+      manifestPath,
+      JSON.stringify({
+        version: 5,
+        partialPath: `${destinationPath}.lightning`,
+        state: { id, destinationPath, status: 'paused' }
+      })
+    )
+    await lightning.launch()
+
+    expect(await lightning.currentHttp()).toBeNull()
+    await expect.poll(() => existsSync(join(dirs.userData, 'downloads', id))).toBe(false)
+    await expect.poll(() => existsSync(`${destinationPath}.lightning`)).toBe(false)
+  })
+
+  test('a checkpoint cut short is not taken for the manifest', async ({
+    lightning,
+    serve,
+    dirs
+  }) => {
+    const { id } = await pausedDownload(lightning, serve)
+    await lightning.quit()
+    const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+    const saved = await readFile(manifestPath)
+    await writeFile(`${manifestPath}.tmp`, saved.subarray(0, saved.length >> 1))
+    await writeFile(manifestPath, Buffer.alloc(saved.length))
+    await lightning.launch()
+    expect(await lightning.currentHttp()).toBeNull()
+    await expect.poll(() => existsSync(join(dirs.userData, 'downloads', id))).toBe(false)
+  })
+
+  test('a checkpoint cut short doesn’t stop a damaged manifest’s partial data being cleared', async ({
+    lightning,
+    serve,
+    dirs
+  }) => {
+    const { id } = await pausedDownload(lightning, serve)
+    const destinationPath = (await lightning.currentHttp())!.destinationPath
+    await lightning.quit()
+    const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+    const saved = await readFile(manifestPath)
+    await writeFile(`${manifestPath}.tmp`, saved.subarray(0, saved.length >> 1))
+    // Not a manifest any more, but it still says where its partial data is.
+    await writeFile(manifestPath, JSON.stringify({ partialPath: `${destinationPath}.lightning` }))
+    await lightning.launch()
+
+    expect(await lightning.currentHttp()).toBeNull()
+    await expect.poll(() => existsSync(join(dirs.userData, 'downloads', id))).toBe(false)
+    await expect.poll(() => existsSync(`${destinationPath}.lightning`)).toBe(false)
+  })
+
+  test('a leftover checkpoint beside a sound manifest is cleared', async ({
+    lightning,
+    serve,
+    dirs
+  }) => {
+    const { id } = await pausedDownload(lightning, serve)
+    await lightning.quit()
+    const manifestPath = join(dirs.userData, 'downloads', id, 'manifest.json')
+    await writeFile(`${manifestPath}.tmp`, 'not json {')
+    await lightning.launch()
+
+    expect((await lightning.currentHttp())?.id).toBe(id)
+    await expect.poll(() => existsSync(`${manifestPath}.tmp`)).toBe(false)
+    await lightning.api.resumeDownload(id)
+    await lightning.waitForHttpStatus('completed')
+  })
+
   test('two saved downloads of one partial file: only the newest is restored', async ({
     lightning,
     serve,
