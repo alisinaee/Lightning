@@ -40,7 +40,7 @@
         {
           kind: 'improved',
           title: 'Downloads almost half the size',
-          text: 'The installers are about 240 MB instead of about 420 MB: they no longer carry files the app never used.'
+          text: 'The installers are about 230 MB instead of about 400 MB: they no longer carry files the app never used.'
         },
         {
           kind: 'fixed',
