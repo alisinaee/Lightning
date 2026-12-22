@@ -4,18 +4,19 @@ productName: Lightning
 protocols:
   - name: Lightning
     schemes: [lightning]
-afterPack: scripts/check-torrent-package.mjs
+afterPack: scripts/after-pack.mjs
 # On a Mac with a "Lightning Local" signing identity, the app is signed with it so the keychain
 # keeps trusting it across updates (see the script).
 afterSign: scripts/sign-mac-local.mjs
 directories:
   buildResources: build
+# Only the built app: everything else in the folder (sources, docs, vendor/, local agent files and
+# worktrees) stays out. The programs in vendor/ are copied per OS below. node_modules is added by
+# electron-builder (production dependencies only).
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - out/**
+  - resources/**
+  - LICENSE
   # koffi is only loaded on Linux (network/deviceBinding.ts) and ships prebuilds for every OS.
   - '!node_modules/koffi/{src,vendor,doc}/**'
   - '!node_modules/koffi/build/koffi/!(linux_x64|linux_arm64)/**'
@@ -23,10 +24,8 @@ files:
   # the native WebRTC polyfill; don't ship unused host-platform binaries in cross-platform builds.
   - '!node_modules/node-datachannel/**'
   - '!node_modules/webrtc-polyfill/**'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-  # The browser extension is a folder the user loads into their browser, so it ships beside the app
-  # (extraResources) rather than inside the asar archive.
-  - '!extension/**'
+# The browser extension is a folder the user loads into their browser, so it ships beside the app
+# rather than inside the asar archive.
 extraResources:
   - from: extension
     to: extension

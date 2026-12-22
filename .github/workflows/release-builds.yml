@@ -34,6 +34,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Not in the repository: the build stops without them (scripts/after-pack.mjs).
+      - name: Fetch tdl and yt-dlp
+        run: |
+          for target in darwin-arm64 darwin-x64; do
+            node scripts/fetch-tdl.mjs $target
+            node scripts/fetch-yt-dlp.mjs $target
+          done
+
       - name: Build
         run: npx electron-vite build && npx electron-builder --mac dmg --arm64 --x64 --publish never
 

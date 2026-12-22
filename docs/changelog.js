@@ -38,6 +38,16 @@
           text: 'yt-dlp `2026.12.12`, with its latest YouTube and Bilibili fixes, and Electron `44.13.3`.'
         },
         {
+          kind: 'improved',
+          title: 'Downloads almost half the size',
+          text: 'The installers are about 240 MB instead of about 420 MB: they no longer carry files the app never used.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Intel Macs: Telegram, video merging and audio conversion',
+          text: 'The Intel installer came without the Telegram downloader and with an ffmpeg made for Apple silicon. It now has the right ones.'
+        },
+        {
           kind: 'fixed',
           title: 'Progress survives a crash or power cut',
           text: 'Saved progress is written fully to disk before it replaces the old copy, and a damaged copy is recovered from the checkpoint beside it.'
