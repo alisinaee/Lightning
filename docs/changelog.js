@@ -10,6 +10,31 @@
 
   root.LightningChangelog = [
     {
+      version: 'v1.0.0-rc.62',
+      items: [
+        {
+          kind: 'new',
+          title: 'Lightning for Windows and Linux',
+          text: 'One Windows installer covers regular and ARM PCs. Linux has AppImage, `.deb`, `.rpm` and `.tar.gz`, each for x86_64 and ARM64. The regular Windows installer and the `.deb` were installed and opened on test machines; the ARM versions have not been tried on a real device yet.'
+        },
+        {
+          kind: 'improved',
+          title: 'Everything for videos and Telegram is included',
+          text: 'The Windows and Linux installers come with yt-dlp, ffmpeg and the Telegram downloader, so there is nothing else to install. Linux has its own ffmpeg, because the usual one crashes there on some video streams.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Resume all right after Pause all',
+          text: 'Pressing Resume all while the pause was still finishing did nothing. The press now counts.'
+        },
+        {
+          kind: 'fixed',
+          title: 'Stopping a Spotify song as it starts',
+          text: 'A song stopped in the moment its download began could carry on anyway. It now stops.'
+        }
+      ]
+    },
+    {
       version: 'v1.0.0-rc.61',
       items: [
         {
