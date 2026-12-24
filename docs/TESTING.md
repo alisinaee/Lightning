@@ -61,7 +61,7 @@ Use files of 200 MB or more so you have time to act. "Plan" means the per-networ
 | One network only                         | Turn the others off, start a group                                                                    | Everything runs on that network, no errors                             |
 | Manual connections per file              | Set connections for a file by hand                                                                    | That file keeps your number and Auto leaves it alone                   |
 | Pause and resume a group                 | Pause the group, wait, resume                                                                         | Files continue from where they were, same bytes                        |
-| Restart mid-group                        | Quit Lightning while downloading, open it again                                                           | Downloads come back paused or resume; no restart from zero             |
+| Restart mid-group                        | Quit Lightning while downloading, open it again                                                       | Downloads come back paused or resume; no restart from zero             |
 | Server without resume                    | Link with `&norange=1`                                                                                | One connection only, it still completes (a restart starts over)        |
 | Retries                                  | Link with `&fail=3`                                                                                   | Fails a few times, then succeeds; the log shows the errors             |
 | Server blocks a network                  | Press Block on a network's slider                                                                     | Its files move away, no endless error loop                             |
@@ -108,24 +108,24 @@ Where the report is: at the end of each plan the panel shows PASS / FAIL, every 
 check (expected against actual), and a **Copy report** button. The same is written to the log file
 (see section 3) as lines tagged `[lab]`: `info` for each step and check, `error` for failures.
 
-| #   | Plan                              | What it asserts                                                                                                    |
-| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 0   | Self-check (Easy)                 | Server runs, 4 pretend networks listed (VPN not selectable), one small file byte-exact over Wi-Fi                  |
-| 1   | Integrity across many connections | 3 files over 3 networks are byte-exact and every network's counters show it carried data                           |
-| 2   | Pause and resume torture          | 10 pauses (some doubled) at random moments: byte-exact, progress never backwards, one staging file                 |
-| 3   | Server fault gauntlet             | 503s, 429 + Retry-After (waited), cut mid-piece, stalled headers, wrong Content-Range (fails safe), no ranges      |
-| 4   | Network drops and returns         | Ethernet removed mid-file: no error, no restart, no more data over it; returns and is used again                   |
-| 5   | Auto: Wi-Fi collapse              | Plan log notes the slowdown within 20 s, Wi-Fi's share falls, finishes before a stuck file would                   |
-| 6   | Auto: recovery and swap           | Fast and slow networks swap: Auto re-plans and beats the first-assignment estimate                                 |
-| 7   | Auto: flapping must not thrash    | A network flapping every 4 s for a minute causes at most 6 plan actions; all files finish                          |
-| 8   | Auto: a network dies              | Blocked and removed network: its file moves to another, nothing ever fails, plan log notes it                      |
-| 9   | VPN setting proof                 | With Use VPN off the VPN gets 0 requests (Auto and manual "all networks"); on, Auto uses it                        |
-| 10  | Manual per-file connections       | The server confirms each file touched only its chosen networks; a mid-run switch takes effect                      |
-| 11  | Pinning in Auto                   | A file pinned to the slowest network uses only it; others are not pushed onto it                                   |
-| 12  | Group edits while running         | Add links, remove a running file, Auto/Manual/Auto, pause/resume: counts consistent, no orphans                    |
-| 13  | Concurrency and queue limits      | Never more than 2 ordinary downloads at once, roughly FIFO; Auto lanes may exceed the limit                        |
-| 14  | Speed limit and slow mode         | Measured speed within 25% of the limit; rises when removed; Slow mode likewise                                     |
-| 15  | Cancel and cleanup                | Cancel, remove and remove-group leave no partial files, no listed items, no open connections                       |
+| #   | Plan                              | What it asserts                                                                                                        |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 0   | Self-check (Easy)                 | Server runs, 4 pretend networks listed (VPN not selectable), one small file byte-exact over Wi-Fi                      |
+| 1   | Integrity across many connections | 3 files over 3 networks are byte-exact and every network's counters show it carried data                               |
+| 2   | Pause and resume torture          | 10 pauses (some doubled) at random moments: byte-exact, progress never backwards, one staging file                     |
+| 3   | Server fault gauntlet             | 503s, 429 + Retry-After (waited), cut mid-piece, stalled headers, wrong Content-Range (fails safe), no ranges          |
+| 4   | Network drops and returns         | Ethernet removed mid-file: no error, no restart, no more data over it; returns and is used again                       |
+| 5   | Auto: Wi-Fi collapse              | Plan log notes the slowdown within 20 s, Wi-Fi's share falls, finishes before a stuck file would                       |
+| 6   | Auto: recovery and swap           | Fast and slow networks swap: Auto re-plans and beats the first-assignment estimate                                     |
+| 7   | Auto: flapping must not thrash    | A network flapping every 4 s for a minute causes at most 6 plan actions; all files finish                              |
+| 8   | Auto: a network dies              | Blocked and removed network: its file moves to another, nothing ever fails, plan log notes it                          |
+| 9   | VPN setting proof                 | With Use VPN off the VPN gets 0 requests (Auto and manual "all networks"); on, Auto uses it                            |
+| 10  | Manual per-file connections       | The server confirms each file touched only its chosen networks; a mid-run switch takes effect                          |
+| 11  | Pinning in Auto                   | A file pinned to the slowest network uses only it; others are not pushed onto it                                       |
+| 12  | Group edits while running         | Add links, remove a running file, Auto/Manual/Auto, pause/resume: counts consistent, no orphans                        |
+| 13  | Concurrency and queue limits      | Never more than 2 ordinary downloads at once, roughly FIFO; Auto lanes may exceed the limit                            |
+| 14  | Speed limit and slow mode         | Measured speed within 25% of the limit; rises when removed; Slow mode likewise                                         |
+| 15  | Cancel and cleanup                | Cancel, remove and remove-group leave no partial files, no listed items, no open connections                           |
 | 16  | Restart recovery (needs you)      | Group paused, you quit and reopen Lightning, press Verify: group, paused downloads and plan are back, then it finishes |
 
 ## Spotify: your own server, tool and library (Node only)

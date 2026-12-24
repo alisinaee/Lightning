@@ -12,3 +12,6 @@ e2e/fixtures/
 # Agent files, and other checkouts of this repository (worktrees).
 .claude
 .agy-staff
+
+# Working plans, kept as they were written.
+docs/superpowers

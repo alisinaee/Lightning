@@ -115,8 +115,8 @@ Builds are unsigned. On macOS, right-click the app and choose **Open** the first
 
 Combining networks only helps when each one has its **own route to the internet**.
 
-- Use genuinely different connections, such as home Wi-Fi plus a phone's USB or hotspot tethering. Wi-Fi and Ethernet plugged into the *same router* share one upstream link and add nothing.
-- **Windows:** if Wi-Fi drops when Ethernet is plugged in, open `gpedit.msc`, go to *Computer Configuration → Administrative Templates → Network → Windows Connection Manager* and set *Minimize the number of simultaneous connections to the Internet or a Windows domain* to **Disabled**.
+- Use genuinely different connections, such as home Wi-Fi plus a phone's USB or hotspot tethering. Wi-Fi and Ethernet plugged into the _same router_ share one upstream link and add nothing.
+- **Windows:** if Wi-Fi drops when Ethernet is plugged in, open `gpedit.msc`, go to _Computer Configuration → Administrative Templates → Network → Windows Connection Manager_ and set _Minimize the number of simultaneous connections to the Internet or a Windows domain_ to **Disabled**.
 - **Android USB tethering on macOS:** macOS has no RNDIS driver. Install [TetherKit](https://github.com/XiaoMiku01/TetherKit) with `brew install XiaoMiku01/tap/tetherkit`, turn on USB tethering on the phone, and the interface appears in Lightning.
 - Lightning can only use connections your operating system exposes as network interfaces. VPN and virtual adapters show up too, so check each network's speed on the details page.
 
