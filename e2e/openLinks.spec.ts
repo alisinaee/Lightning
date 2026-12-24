@@ -44,7 +44,9 @@ test.describe('links handed over by the OS', () => {
     lightning
   }) => {
     const electronBinary = createRequire(__filename)('electron') as string
-    const second = spawn(electronBinary, [PROJECT_ROOT, MAGNET], {
+    // As fixtures.ts launches the first: a CI machine has no set-up sandbox helper.
+    const sandbox = process.platform === 'linux' ? ['--no-sandbox'] : []
+    const second = spawn(electronBinary, [PROJECT_ROOT, MAGNET, ...sandbox], {
       env: {
         ...process.env,
         LIGHTNING_USER_DATA: lightning.dirs.userData,

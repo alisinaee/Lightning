@@ -24,6 +24,9 @@ export const testKnobs = {
   skipFirstRun: Boolean(env['LIGHTNING_USER_DATA']) && env['LIGHTNING_E2E_FIRST_RUN'] !== '1',
   /** Keeps the window off-screen so a test run doesn't pop windows up over the desktop. */
   hideWindow: env['LIGHTNING_E2E_HIDE_WINDOW'] === '1',
+  /** With hideWindow: windows are drawn on screen after all, never focused. For CI machines, where
+   * nobody is disturbed: Windows and Linux draw a hidden window about once a second. */
+  drawWindow: env['LIGHTNING_E2E_DRAW_WINDOW'] === '1',
   blockBytes: positiveNumber('LIGHTNING_E2E_BLOCK_BYTES', 8 * 1024 * 1024),
   retryBaseDelayMs: positiveNumber('LIGHTNING_E2E_RETRY_BASE_MS', 1000),
   connectTimeoutMs: positiveNumber('LIGHTNING_E2E_CONNECT_MS', 10_000),

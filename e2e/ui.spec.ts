@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { BLOCK, expect, interfacesEnv, NETWORKS, test, treeSha } from './fixtures'
 import { seededBytes, type Origin } from './origin'
@@ -258,7 +258,10 @@ test.describe('settings @smoke', () => {
         await expect(page().getByRole('alertdialog')).toBeHidden()
         await expect(page().getByRole('button', { name: labelAfterSwitch })).toBeVisible()
         await lightning.newDownload()
-        await expect(page().getByText(dirs.dest)).toBeVisible()
+        // The end of the path: a folder under the home folder is shown from "~" on.
+        await expect(
+          page().getByText(join(basename(dirname(dirs.dest)), basename(dirs.dest)))
+        ).toBeVisible()
         await page().keyboard.press('Escape')
         await networksMenu().click()
         await expect(page().getByText('Office fibre')).toBeVisible()
@@ -606,9 +609,6 @@ test.describe('several links in three steps @smoke', () => {
     await page.getByRole('button', { name: 'Unselect all', exact: true }).click()
     await expect(page.getByText('0 of 3 selected')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Continue with/ })).toBeDisabled()
-    await page.screenshot({
-      path: '/private/tmp/claude-501/-Users-ali-Works-Lightning/30ad7528-e3b6-4612-ac34-c1b533e5f5d1/scratchpad/multi-step2.png'
-    })
     await page.getByRole('button', { name: 'Select all', exact: true }).click()
     await expect(page.getByText('3 of 3 selected')).toBeVisible()
 
@@ -616,9 +616,6 @@ test.describe('several links in three steps @smoke', () => {
     await page.getByRole('button', { name: 'Continue with 3 files' }).click()
     await expect(page.getByText('Download settings')).toBeVisible()
     await expect(page.getByText('Files at once')).toBeVisible()
-    await page.screenshot({
-      path: '/private/tmp/claude-501/-Users-ali-Works-Lightning/30ad7528-e3b6-4612-ac34-c1b533e5f5d1/scratchpad/multi-step3.png'
-    })
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.getByText('3 of 3 selected')).toBeVisible()
     await page.getByRole('button', { name: 'Continue with 3 files' }).click()

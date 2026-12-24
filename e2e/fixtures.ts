@@ -144,6 +144,9 @@ export class LightningApp {
             ...(process.env as Record<string, string>),
             LIGHTNING_USER_DATA: this.dirs.userData,
             LIGHTNING_E2E_HIDE_WINDOW: '1',
+            // On a CI machine the window is drawn: hidden, it gets about one frame a second there,
+            // and every click waits for two.
+            LIGHTNING_E2E_DRAW_WINDOW: process.env.CI && process.platform !== 'darwin' ? '1' : '',
             LIGHTNING_E2E_BLOCK_BYTES: String(BLOCK),
             LIGHTNING_E2E_RETRY_BASE_MS: '20',
             LIGHTNING_E2E_STALL_MS: '1500',
@@ -652,7 +655,15 @@ export async function checkFinalState(app: LightningApp): Promise<void> {
     // As the folder was before the first of them started (later ones saw the earlier ones' files).
     const before = new Set(into[0].tracked.destBefore)
     const destAfter = existsSync(destinationDir) ? await readdir(destinationDir) : []
-    const added = destAfter.filter((name) => !before.has(name)).sort()
+    // A finished download taken off the list leaves its file, which is right where it should be.
+    const listed = new Set(states.map((state) => state.id))
+    const unlisted = new Set(
+      app.sessions
+        .flat()
+        .filter((state) => state.status === 'completed' && !listed.has(state.id))
+        .map((state) => state.destinationPath.split(/[\\/]/).pop())
+    )
+    const added = destAfter.filter((name) => !before.has(name) && !unlisted.has(name)).sort()
     const expectedAdded = into
       .filter(({ state }) => state.status === 'completed')
       .map(({ state }) => state.destinationPath.split(/[\\/]/).pop())

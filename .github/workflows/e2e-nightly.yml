@@ -11,18 +11,26 @@ on:
       chaos_runs:
         description: Random chaos sequences to try
         default: '50'
+      only:
+        description: Only these specs (for example e2e/ui.spec.ts e2e/recovery.spec.ts); empty for all
+        default: ''
 
 jobs:
   e2e:
-    name: E2E (${{ matrix.os }})
+    name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # The suite in two halves, and the race-prone tests ten times over, side by side: a failure
+        # in one says nothing about the others, so none waits for another.
+        part: [half 1, half 2, repeated]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
       LIGHTNING_CHAOS_RUNS: ${{ github.event.inputs.chaos_runs || '50' }}
+      LIGHTNING_E2E_SKIP_BUILD: '1'
+      ONLY: ${{ github.event.inputs.only }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,32 +42,38 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Not in the repository: the Telegram and video tests run the real programs.
+      - name: Fetch tdl and yt-dlp
+        run: node scripts/fetch-tdl.mjs && node scripts/fetch-yt-dlp.mjs
+
       - name: Build
         run: npx electron-vite build
 
       # The @disk tests mount small tmpfs volumes, which needs passwordless sudo (GitHub's
       # Linux runners have it); elsewhere they skip themselves.
-      - name: Full suite (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum npx playwright test
-        env:
-          LIGHTNING_E2E_SKIP_BUILD: '1'
+      - name: Run the tests
+        shell: bash
+        run: |
+          case "${{ matrix.part }}" in
+            'half 1') args="$ONLY --shard=1/2" ;;
+            'half 2') args="$ONLY --shard=2/2" ;;
+            repeated) args="e2e/lifecycle.spec.ts e2e/recovery.spec.ts --repeat-each=10" ;;
+          esac
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum npx playwright test $args
+          else
+            npx playwright test $args
+          fi
 
-      - name: Full suite (Windows)
-        if: runner.os == 'Windows'
-        run: npx playwright test
-        env:
-          LIGHTNING_E2E_SKIP_BUILD: '1'
-
-      - name: Race-prone tests, repeated
-        run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum ' || '' }}npx playwright test e2e/lifecycle.spec.ts e2e/recovery.spec.ts --repeat-each=10
-        env:
-          LIGHTNING_E2E_SKIP_BUILD: '1'
+      - name: Name the report
+        if: failure()
+        shell: bash
+        run: echo "REPORT=playwright-report-${{ matrix.os }}-$(echo '${{ matrix.part }}' | tr ' ' '-')" >> "$GITHUB_ENV"
 
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.os }}
+          name: ${{ env.REPORT }}
           path: playwright-report
           retention-days: 14

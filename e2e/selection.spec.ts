@@ -145,7 +145,10 @@ test('trashing finished torrent files preserves unrelated files in the torrent f
     await lightning.page.getByRole('menuitem', { name: 'Delete file…' }).click()
     await lightning.page
       .getByRole('alertdialog')
-      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .getByRole('button', {
+        name: process.platform === 'win32' ? 'Move to Recycle Bin' : 'Move to Trash',
+        exact: true
+      })
       .click()
     await expect(lightning.page.getByText('No downloads yet', { exact: true })).toBeVisible()
     expect(await readFile(join(completed.destinationPath, 'personal.txt'), 'utf8')).toBe('keep me')

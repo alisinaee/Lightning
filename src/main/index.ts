@@ -65,6 +65,11 @@ if (testKnobs.hideWindow) {
   for (const method of ['show', 'focus', 'moveTop'] as const) {
     BrowserWindow.prototype[method] = () => {}
   }
+  if (testKnobs.drawWindow) {
+    BrowserWindow.prototype.show = BrowserWindow.prototype.showInactive
+    // Two workers' windows cover each other, and Windows stops drawing a covered one.
+    app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+  }
 }
 if (!app.requestSingleInstanceLock()) app.exit(0)
 
@@ -173,6 +178,7 @@ function createWindow(): void {
   if (saved?.maximized) mainWindow.maximize()
   trackWindowState(mainWindow)
   mainWindow.on('ready-to-show', () => {
+    if (testKnobs.drawWindow) mainWindow?.showInactive()
     // Started at sign-in: stay in the tray (the tray is what makes a hidden window reachable).
     if (!testKnobs.hideWindow && !startedAtLogin()) {
       mainWindow?.show()

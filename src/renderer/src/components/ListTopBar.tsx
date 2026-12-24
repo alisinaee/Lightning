@@ -201,7 +201,10 @@ export function SearchField({
       />
       {stepping && (
         <span className="absolute top-1/2 end-1 flex -translate-y-1/2 items-center gap-0.5">
-          <span className="px-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+          <span
+            data-match-count
+            className="px-1 font-mono text-[11px] tabular-nums text-muted-foreground"
+          >
             {matches === 0 ? '0/0' : `${matchIndex + 1}/${matches}`}
           </span>
           <Button
