@@ -6,7 +6,7 @@ import { join } from 'node:path'
 export default async function checkTorrentPackage(context) {
   const resources = context.packager.getResourcesDir(context.appOutDir)
   const unused = listPackage(join(resources, 'app.asar')).filter((entry) =>
-    /\/node_modules\/(node-datachannel|webrtc-polyfill)(\/|$)/.test(entry)
+    /[\\/]node_modules[\\/](node-datachannel|webrtc-polyfill)([\\/]|$)/.test(entry)
   )
   if (unused.length) {
     throw new Error(`Unused WebRTC dependencies in packaged app: ${unused.join(', ')}`)

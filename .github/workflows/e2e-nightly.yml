@@ -43,8 +43,8 @@ jobs:
         run: npm ci
 
       # Not in the repository: the Telegram and video tests run the real programs.
-      - name: Fetch tdl and yt-dlp
-        run: node scripts/fetch-tdl.mjs && node scripts/fetch-yt-dlp.mjs
+      - name: Fetch tdl, yt-dlp and ffmpeg
+        run: node scripts/fetch-tdl.mjs && node scripts/fetch-yt-dlp.mjs && node scripts/fetch-ffmpeg.mjs
 
       - name: Build
         run: npx electron-vite build

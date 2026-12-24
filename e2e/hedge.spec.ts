@@ -40,8 +40,15 @@ test.describe('racing a slow block', () => {
     expect(Date.now() - started).toBeLessThan(10_000)
 
     const requests = origin.chunkRequests().filter((r) => inSlowBlock(r.range))
-    // Twice: a third would mean the hedge's bytes didn't join the block's and it was fetched again.
-    expect(requests, 'the slow block was requested by its holder and by one hedge').toHaveLength(2)
+    // Its holder, then a hedge; on a slow machine another may help that one along. Each begins past
+    // where the one before it did: one that didn't would mean a hedge's bytes hadn't joined the
+    // block's and were fetched again.
+    expect(requests.length, 'the slow block got a hedge').toBeGreaterThanOrEqual(2)
+    const starts = requests.map((r) => r.range!.start)
+    expect(
+      starts.every((start, index) => index === 0 || start > starts[index - 1]),
+      `nothing was fetched again from the start (${starts.join(', ')})`
+    ).toBe(true)
     expect(
       requests.some((r) => r.range!.start > SLOW * BLOCK),
       'the hedge began partway into the block, after what the slow one had already got'

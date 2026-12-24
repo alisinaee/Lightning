@@ -8,6 +8,7 @@
   "scripts": {
     "fetch-tdl": "node scripts/fetch-tdl.mjs",
     "fetch-yt-dlp": "node scripts/fetch-yt-dlp.mjs",
+    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --cache .",
