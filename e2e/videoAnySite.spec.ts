@@ -280,7 +280,7 @@ test.describe('video from any site', () => {
         .poll(
           async () => {
             const jobs = await lightning.page.evaluate(() => window.lightning.youtubeListJobs())
-            return jobs.map((job) => `${job.status} ${job.fileName?.split('/').pop()}`).sort()
+            return jobs.map((job) => `${job.status} ${job.fileName?.split(/[\\/]/).pop()}`).sort()
           },
           { timeout: 90_000 }
         )

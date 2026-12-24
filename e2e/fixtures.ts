@@ -108,6 +108,9 @@ export class LightningApp {
   readonly output: string[] = []
   alive = false
 
+  /** The app's own main process (electronApp.process() can be a shell around it). */
+  private mainPid = 0
+
   constructor(
     readonly dirs: { userData: string; dest: string },
     private extraEnv: Record<string, string> = {}
@@ -183,6 +186,7 @@ export class LightningApp {
     child.stdout?.on('data', (data) => this.output.push(String(data)))
     child.stderr?.on('data', (data) => this.output.push(String(data)))
     this.alive = true
+    this.mainPid = await this.electronApp.evaluate(() => process.pid)
 
     this.page = await this.electronApp.firstWindow()
     // With the menu-bar panel made (LIGHTNING_E2E_TRAY_PANEL), the first window to show up can be
@@ -219,7 +223,9 @@ export class LightningApp {
   async kill(): Promise<void> {
     const child = this.electronApp.process()
     const exited = new Promise((resolve) => child.once('exit', resolve))
-    child.kill('SIGKILL')
+    // Not child.kill(): on Windows Playwright starts the app through a shell, and killing that
+    // leaves Lightning itself running, holding its files and turning every new launch away.
+    process.kill(this.mainPid, 'SIGKILL')
     await exited
     this.alive = false
   }

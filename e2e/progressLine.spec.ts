@@ -58,9 +58,11 @@ test('a running row has a progress line and a percentage, and Settings can turn 
     .click()
   await lightning.closeSettings()
   const bar = row.getByRole('progressbar', { name: 'Progress' })
+  // Polled: the choice is made in the settings window and reaches this one a moment later.
+  await expect
+    .poll(async () => (await bar.boundingBox())?.width ?? Infinity)
+    .toBeLessThan(rowBox!.width * 0.5)
   await expect(bar).toHaveCount(1)
-  const barBox = await bar.boundingBox()
-  expect(barBox!.width).toBeLessThan(rowBox!.width * 0.5)
 })
 
 test('a group header and a file in it each start their line at their own title', async ({
