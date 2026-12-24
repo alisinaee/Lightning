@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import {
   assertInside,
   collectionFolderName,
@@ -162,21 +162,21 @@ test.describe('folders and paths', () => {
   test('jobDir goes straight into the base for a single track or when folders are off', () => {
     expect(jobDir('/music', 'Album', true, true)).toBe('/music')
     expect(jobDir('/music', 'Album', false, false)).toBe('/music')
-    expect(jobDir('/music', 'Album', true, false)).toBe('/music/Album')
+    expect(jobDir('/music', 'Album', true, false)).toBe(join('/music', 'Album'))
   })
 
   test('fitWindowsPath keeps the full path at or under 250 characters', () => {
-    const dir = `/x/${'a'.repeat(200)}`
+    const dir = join('/x', 'a'.repeat(200))
     const name = `${'ب'.repeat(100)}.mp3`
     const full = fitWindowsPath(dir, name)
     expect(full.length).toBeLessThanOrEqual(250)
-    expect(full.startsWith(`${dir}/`)).toBe(true)
+    expect(full.startsWith(`${dir}${sep}`)).toBe(true)
     expect(full.endsWith('.mp3')).toBe(true)
     expect(full).not.toContain('�')
   })
 
   test('fitWindowsPath leaves a short path alone', () => {
-    expect(fitWindowsPath('/x', 'a.mp3')).toBe('/x/a.mp3')
+    expect(fitWindowsPath('/x', 'a.mp3')).toBe(join('/x', 'a.mp3'))
   })
 
   test('fitWindowsPath refuses when the folder leaves no room for a name', () => {

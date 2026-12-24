@@ -70,7 +70,14 @@ function findFfmpeg(): string | undefined {
     if (existsSync(packaged)) return packaged
   }
 
-  // 2. ffmpeg-static from node_modules
+  // 2. Linux from the sources: the build scripts/fetch-ffmpeg.mjs puts in vendor/. ffmpeg-static's
+  //    own crashes there on every MPEG-TS file, so it is only the last resort.
+  if (!app.isPackaged && process.platform === 'linux') {
+    const fetched = join(app.getAppPath(), 'vendor', 'ffmpeg', `linux-${process.arch}`, 'ffmpeg')
+    if (existsSync(fetched)) return fetched
+  }
+
+  // 3. ffmpeg-static from node_modules
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const ffmpegStatic = require('ffmpeg-static')

@@ -3,9 +3,10 @@
 //   - A Mac app without a program it runs (tdl, yt-dlp, ffmpeg), or with one for the other chip,
 //     fails the build. electron-builder only warns when a folder it should copy isn't there.
 //     So does one without koffi's library, which pins downloads to the chosen network.
+//   - A Windows or Linux app without one of those programs fails the build too.
 //   - The archive holds only what electron-builder.yml lists, never local working files.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, chmodSync, existsSync, mkdirSync } from 'node:fs'
+import { copyFileSync, chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPackage } from '@electron/asar'
@@ -46,8 +47,32 @@ export default async function afterPack(context) {
   )
   if (extra.size) throw new Error(`Not meant for the packaged app: ${[...extra].join(', ')}`)
 
-  if (context.electronPlatformName !== 'darwin') return
   const arch = Arch[context.arch]
+  if (context.electronPlatformName !== 'darwin') {
+    const windows = context.electronPlatformName === 'win32'
+    const exe = windows ? '.exe' : ''
+    for (const program of [
+      `tdl/tdl${exe}`,
+      `yt-dlp/yt-dlp${exe}`,
+      windows ? 'app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg.exe' : 'ffmpeg/ffmpeg'
+    ]) {
+      if (!existsSync(join(resources, program))) {
+        throw new Error(
+          `${program} is missing: run npm run fetch-tdl / fetch-yt-dlp / fetch-ffmpeg for ${context.electronPlatformName}-${arch}`
+        )
+      }
+    }
+    if (!windows && !packed.includes(`/node_modules/koffi/build/koffi/linux_${arch}/koffi.node`)) {
+      throw new Error(`koffi for linux-${arch} is missing: downloads could not pick their network`)
+    }
+    // Linux uses the ffmpeg checked above; ffmpeg-static's would only add its size.
+    if (!windows) {
+      rmSync(join(resources, 'app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg'), {
+        force: true
+      })
+    }
+    return
+  }
   if (!packed.includes(`/node_modules/koffi/build/koffi/darwin_${arch}/koffi.node`)) {
     throw new Error(`koffi for darwin-${arch} is missing: downloads could not pick their network`)
   }

@@ -28,8 +28,9 @@ function useTitleLeft(anchor: RefObject<HTMLElement | null>, active: boolean): n
       // Only a real move is worth a render.
       setLeft((prev) => (Math.abs(prev - next) > 0.5 ? next : prev))
     }
-    // ResizeObserver reports once when it starts observing, before the next paint, so the first
-    // measure lands without a visible jump.
+    // Measured here and now, so the line's first paint is already in place; the observer's own
+    // first report comes a frame later, which is long in a window that draws rarely.
+    measure()
     const observer = new ResizeObserver(measure)
     observer.observe(row)
     const title = row.querySelector<HTMLElement>('[data-title]')

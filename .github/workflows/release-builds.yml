@@ -1,7 +1,7 @@
 name: Release builds
 
 # Builds the installers for a release on GitHub's own machines and attaches them to it, so a release
-# has macOS and Windows files whichever computer the maintainer has. Run it by hand with the
+# has macOS, Windows and Linux files whichever computer the maintainer has. Run it by hand with the
 # release's tag (for example v1.0.0-rc.23); the release itself must exist already.
 on:
   workflow_dispatch:
@@ -9,6 +9,10 @@ on:
       tag:
         description: 'Release tag to build and attach to (for example v1.0.0-rc.23)'
         required: true
+      attach:
+        description: 'Attach the files to the release (off: only build and check them; any branch works as the tag)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -67,8 +71,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Not in the repository: the build stops without them (scripts/after-pack.mjs).
+      - name: Fetch tdl and yt-dlp
+        # PowerShell, whose tar is Windows' own and opens a .zip; Git Bash's can't.
+        shell: pwsh
+        run: |
+          foreach ($target in 'win32-x64', 'win32-arm64') {
+            node scripts/fetch-tdl.mjs $target
+            if ($LASTEXITCODE) { exit 1 }
+            node scripts/fetch-yt-dlp.mjs $target
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
       - name: Build
         run: npx electron-vite build && npx electron-builder --win --publish never
+
+      - name: Install it and open it
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/*-setup.exe).FullName
+          Start-Process $setup -ArgumentList '/S', '/D=C:\LightningCheck' -Wait
+          $env:LIGHTNING_E2E_PACKAGED = 'C:\LightningCheck\lightning.exe'
+          $env:LIGHTNING_E2E_SKIP_BUILD = '1'
+          npx playwright test e2e/packaged.spec.ts
 
       - uses: actions/upload-artifact@v4
         with:
@@ -76,9 +101,57 @@ jobs:
           path: dist/*-setup.exe
           if-no-files-found: error
 
+  linux:
+    name: Linux packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Not in the repository: the build stops without them (scripts/after-pack.mjs).
+      - name: Fetch tdl, yt-dlp and ffmpeg
+        run: |
+          for target in linux-x64 linux-arm64; do
+            node scripts/fetch-tdl.mjs $target
+            node scripts/fetch-yt-dlp.mjs $target
+            node scripts/fetch-ffmpeg.mjs $target
+          done
+
+      - name: Install rpmbuild
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Build
+        run: npx electron-vite build && npx electron-builder --linux --publish never
+
+      - name: Install the .deb and open it
+        run: |
+          sudo apt-get install -y ./dist/lightning_*_amd64.deb
+          LIGHTNING_E2E_PACKAGED=/opt/Lightning/lightning LIGHTNING_E2E_SKIP_BUILD=1 \
+            xvfb-run --auto-servernum npx playwright test e2e/packaged.spec.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
+          if-no-files-found: error
+
   attach:
     name: Attach to the release
-    needs: [mac, windows]
+    if: inputs.attach
+    needs: [mac, windows, linux]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -93,7 +166,7 @@ jobs:
           merge-multiple: true
 
       - name: Attach the installers
-        run: gh release upload "${{ inputs.tag }}" dist/*.dmg dist/*-setup.exe --clobber
+        run: gh release upload "${{ inputs.tag }}" dist/*.dmg dist/*-setup.exe dist/*.AppImage dist/*.deb dist/*.rpm dist/*.tar.gz --clobber
 
       # The release's text keeps what was written for it; its download table is made again from
       # the files that are now attached (the same script that made it).

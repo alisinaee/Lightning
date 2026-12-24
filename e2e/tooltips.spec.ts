@@ -26,9 +26,13 @@ test.describe('tooltips and text size @smoke', () => {
 
       const button = page.getByRole('button', { name: /^Pause tip\.bin/ })
       await button.scrollIntoViewIfNeeded()
-      await button.hover({ timeout: 10_000 })
       const tip = page.locator('[data-slot="tooltip-content"]')
-      await expect(tip).toBeVisible()
+      // Again if it doesn't show: the machine's own pointer can end a hover (see drawWindow).
+      await expect(async () => {
+        await page.mouse.move(0, 0)
+        await button.hover({ timeout: 10_000 })
+        await expect(tip).toBeVisible({ timeout: 3000 })
+      }).toPass({ timeout: 20_000 })
       const [b, t] = await Promise.all([button.boundingBox(), tip.boundingBox()])
       expect(Math.abs(b!.x + b!.width / 2 - (t!.x + t!.width / 2))).toBeLessThan(30)
       expect(Math.abs(t!.y + t!.height - b!.y)).toBeLessThan(24)

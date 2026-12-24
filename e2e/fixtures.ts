@@ -108,6 +108,9 @@ export class LightningApp {
   readonly output: string[] = []
   alive = false
 
+  /** The app's own main process (electronApp.process() can be a shell around it). */
+  private mainPid = 0
+
   constructor(
     readonly dirs: { userData: string; dest: string },
     private extraEnv: Record<string, string> = {}
@@ -144,6 +147,9 @@ export class LightningApp {
             ...(process.env as Record<string, string>),
             LIGHTNING_USER_DATA: this.dirs.userData,
             LIGHTNING_E2E_HIDE_WINDOW: '1',
+            // On a CI machine the window is drawn: hidden, it gets about one frame a second there,
+            // and every click waits for two.
+            LIGHTNING_E2E_DRAW_WINDOW: process.env.CI && process.platform !== 'darwin' ? '1' : '',
             LIGHTNING_E2E_BLOCK_BYTES: String(BLOCK),
             LIGHTNING_E2E_RETRY_BASE_MS: '20',
             LIGHTNING_E2E_STALL_MS: '1500',
@@ -180,6 +186,7 @@ export class LightningApp {
     child.stdout?.on('data', (data) => this.output.push(String(data)))
     child.stderr?.on('data', (data) => this.output.push(String(data)))
     this.alive = true
+    this.mainPid = await this.electronApp.evaluate(() => process.pid)
 
     this.page = await this.electronApp.firstWindow()
     // With the menu-bar panel made (LIGHTNING_E2E_TRAY_PANEL), the first window to show up can be
@@ -216,7 +223,9 @@ export class LightningApp {
   async kill(): Promise<void> {
     const child = this.electronApp.process()
     const exited = new Promise((resolve) => child.once('exit', resolve))
-    child.kill('SIGKILL')
+    // Not child.kill(): on Windows Playwright starts the app through a shell, and killing that
+    // leaves Lightning itself running, holding its files and turning every new launch away.
+    process.kill(this.mainPid, 'SIGKILL')
     await exited
     this.alive = false
   }
@@ -489,16 +498,22 @@ export function checkEvents(sessions: DownloadState[][]): void {
       )
       for (const unit of units) {
         const attributed = Object.values(unit.bytesByInterface).reduce((a, b) => a + b, 0)
-        expect(attributed, `${label}: unit ${unit.index} attribution sums to its bytes`).toBe(
-          unit.bytesDownloaded
-        )
+        // Called only to fail: with hundreds of blocks in hundreds of updates, an expect() for each
+        // took a slow machine longer than the test itself.
+        if (attributed !== unit.bytesDownloaded) {
+          expect(attributed, `${label}: unit ${unit.index} attribution sums to its bytes`).toBe(
+            unit.bytesDownloaded
+          )
+        }
         if (unit.rangeEnd !== null) {
           const size = unit.rangeEnd - unit.rangeStart + 1
-          expect(
-            unit.bytesDownloaded,
-            `${label}: unit ${unit.index} within its size`
-          ).toBeLessThanOrEqual(size)
-          if (unit.status === 'completed') {
+          if (!(unit.bytesDownloaded <= size)) {
+            expect(
+              unit.bytesDownloaded,
+              `${label}: unit ${unit.index} within its size`
+            ).toBeLessThanOrEqual(size)
+          }
+          if (unit.status === 'completed' && unit.bytesDownloaded !== size) {
             expect(unit.bytesDownloaded, `${label}: completed unit ${unit.index} is full`).toBe(
               size
             )
@@ -652,7 +667,15 @@ export async function checkFinalState(app: LightningApp): Promise<void> {
     // As the folder was before the first of them started (later ones saw the earlier ones' files).
     const before = new Set(into[0].tracked.destBefore)
     const destAfter = existsSync(destinationDir) ? await readdir(destinationDir) : []
-    const added = destAfter.filter((name) => !before.has(name)).sort()
+    // A finished download taken off the list leaves its file, which is right where it should be.
+    const listed = new Set(states.map((state) => state.id))
+    const unlisted = new Set(
+      app.sessions
+        .flat()
+        .filter((state) => state.status === 'completed' && !listed.has(state.id))
+        .map((state) => state.destinationPath.split(/[\\/]/).pop())
+    )
+    const added = destAfter.filter((name) => !before.has(name) && !unlisted.has(name)).sort()
     const expectedAdded = into
       .filter(({ state }) => state.status === 'completed')
       .map(({ state }) => state.destinationPath.split(/[\\/]/).pop())

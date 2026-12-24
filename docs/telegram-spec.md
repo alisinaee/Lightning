@@ -1,6 +1,7 @@
 # Telegram downloads (tdl sidecar) — spec
 
 ## 1. Features
+
 - New **Telegram** section, separate from HTTP/torrent downloads. It is driven by a bundled `tdl` binary (iyear/tdl, Go), started as a child process. tdl jobs are not `DownloadState`s, and they do not go into `downloadManager.ts`.
 - **Login**: QR, phone code, or import from Telegram Desktop (`tdl login -T qr|code|desktop [-d <tdata dir>] [-p <passcode>]`). The account and session status show at the top of the screen. The section also offers Logout.
 - **Clipboard offer**: copying a Telegram message link shows a notification: "Download this Telegram message?", or "N messages" when several are copied. Clicking it opens the Add dialog with the links filled in. A separate toggle controls this, so it works even when the general `watchClipboard` is off.
@@ -9,7 +10,9 @@
 - **Job controls**: pause (kill the process), resume (rerun with `--continue --skip-same`), cancel, retry failed, remove, Show in Finder, open file.
 
 ## 2. Screen layout and components to reuse
+
 `App.tsx` `CurrentScreen` gets a third branch: `view.name === 'telegram'` → `screens/TelegramScreen.tsx`.
+
 - **Entry point**: in `components/downloads/Sidebar.tsx`, add `section('Telegram')` below "File type" with one item: a Telegram icon, the active-job count, and an onClick that calls `setView({name:'telegram', kind:null})`. Export the private `Item` and `labelClass` from that file and reuse them. Keep the collapsed state in localStorage under the same key, `lightning.sidebar`.
 - **TelegramScreen**: a left nav, `components/telegram/TelegramSidebar.tsx`, built from the exported `Item`. Top entry: "← Downloads". Then a "Media" section with All, Videos, Photos, Audio and Documents. Each media entry uses `FileKindIcon` from `downloads/FileKindIcon.tsx`, mapped video, image, audio, document and other. The nav ends with a "Jobs" section: Active, Finished, Failed.
 - **Toolbar**: same Tailwind and `ui/button`, `ui/input` (search) and `ui/tooltip` as `DownloadsScreen.tsx`. Buttons: "Add links" (`Plus`), "Export chat…" (`ListPlus`), "Pause all"/"Resume all", and an account chip that opens the login dialog.
@@ -25,21 +28,56 @@
 - If `sidebarHidden` is on, the section is reached through the app menu: add "Telegram" to `appMenu.ts`, which sends app command `open-telegram`.
 
 ## 3. Shared types (`src/shared/telegram.ts`)
+
 ```ts
-type TgMediaKind = 'video'|'photo'|'audio'|'document'|'other'
-type TdlJobStatus = 'queued'|'exporting'|'running'|'paused'|'completed'|'error'|'cancelled'
-interface TdlItem { key: string /* `${chat}/${msg}` */; link?: string; fileName: string; media: TgMediaKind;
-  received: number; total: number; speed: number; status: 'waiting'|'downloading'|'done'|'skipped'|'failed'; path?: string; error?: string }
-interface TdlJob { id: string; source: {type:'links'; links: string[]} | {type:'export'; chat: string; range: string; file: string};
-  dir: string; status: TdlJobStatus; items: TdlItem[]; createdAt: number; finishedAt?: number; error?: string; pid?: number }
-interface TdlStatus { binary: boolean; version?: string; loggedIn: boolean; account?: string /* name/@user only */ }
-type TdlLoginEvent = {type:'qr'; ascii: string} | {type:'prompt'; field:'phone'|'code'|'password'} | {type:'done'; account: string} | {type:'error'; message: string}
+type TgMediaKind = 'video' | 'photo' | 'audio' | 'document' | 'other'
+type TdlJobStatus =
+  'queued' | 'exporting' | 'running' | 'paused' | 'completed' | 'error' | 'cancelled'
+interface TdlItem {
+  key: string /* `${chat}/${msg}` */
+  link?: string
+  fileName: string
+  media: TgMediaKind
+  received: number
+  total: number
+  speed: number
+  status: 'waiting' | 'downloading' | 'done' | 'skipped' | 'failed'
+  path?: string
+  error?: string
+}
+interface TdlJob {
+  id: string
+  source:
+    | { type: 'links'; links: string[] }
+    | { type: 'export'; chat: string; range: string; file: string }
+  dir: string
+  status: TdlJobStatus
+  items: TdlItem[]
+  createdAt: number
+  finishedAt?: number
+  error?: string
+  pid?: number
+}
+interface TdlStatus {
+  binary: boolean
+  version?: string
+  loggedIn: boolean
+  account?: string /* name/@user only */
+}
+type TdlLoginEvent =
+  | { type: 'qr'; ascii: string }
+  | { type: 'prompt'; field: 'phone' | 'code' | 'password' }
+  | { type: 'done'; account: string }
+  | { type: 'error'; message: string }
 ```
+
 - `parseTelegramLinks(text): string[]` accepts `https://t.me/<user>/<id>`, `t.me/c/<chatId>/<id>`, `t.me/<user>/<topic>/<id>`, `telegram.me/...` and `?single`/`?comment=`. It splits on whitespace and newlines, de-duplicates, caps at 500 links, and drops `t.me/+invite`, `t.me/joinchat` and links with no message id.
 - `mediaKindOf(fileName, mime?)`: MIME first (`video/*`→video, `image/*`→photo, `audio/*`→audio), then `fileKind()` from `renderer/src/utils/fileKind.ts` (move it to `src/shared/fileKind.ts` and re-export from the old path). Mapping: video→video, image→photo, audio→audio, document/archive→document, everything else→other. Telegram voice notes (.oga/.ogg) count as audio, round videos as video, stickers (.webp/.tgs) as photo/other.
 
 ## 4. IPC (add to `ipc-channels.ts` and `ipc-contract.ts`, preload `index.ts` and `globals.d.ts`)
+
 Request/response:
+
 - `tdlStatus` `tdl:status` → TdlStatus
 - `tdlLoginStart` `tdl:login-start` (mode, {desktopDir?, passcode?}) → sessionId
 - `tdlLoginAnswer` `tdl:login-answer` (sessionId, value) → void
@@ -54,11 +92,13 @@ Request/response:
 - `tdlRevealItem`, `tdlOpenItem` `tdl:reveal-item`/`tdl:open-item` (jobId, key) → boolean
 
 Push events (not in IpcContract; update its header comment):
+
 - `tdlJobUpdated` `tdl:job-updated` (TdlJob), throttled through `shared/uiThrottle.ts`
 - `tdlLoginEvent` `tdl:login-event` (sessionId, TdlLoginEvent)
 - App command `telegram-links`: JSON {links}; and `open-telegram`.
 
 ## 5. Settings keys
+
 - In `AppPrefs`/`DEFAULT_PREFS` (`shared/types.ts`), sanitized in `main/settings.ts` `sanitizePrefs`:
   - `telegramWatchClipboard` (bool, default true once logged in, else ignored)
   - `telegramThreads` (1–16, default 4 → `-t`)
@@ -73,6 +113,7 @@ Push events (not in IpcContract; update its header comment):
 - UI: a new `'Telegram'` entry in `SettingsDialog.tsx` `PAGES`, using the existing `Row` checkbox and number-field patterns. It holds the clipboard toggle, folder, threads/parallel, the toggles above, account status and Logout.
 
 ## 6. Main-process state model
+
 - `main/telegram/tdlBinary.ts` resolves `process.resourcesPath/tdl/tdl[.exe]` (dev: `vendor/tdl/<platform>-<arch>/`) and runs `tdl version`. Every call adds `-n lightning --storage type=bolt,path=<userData>/tdl/storage` so tdl never touches `~/.tdl`.
 - `main/telegram/tdlJobs.ts` (TdlJobManager):
   - The queue lets at most 1 tdl process run at a time. tdl's bolt storage locks, so parallelism comes from `-l` and `-t` inside one process.
@@ -84,11 +125,13 @@ Push events (not in IpcContract; update its header comment):
 - Completed items raise a Notification when `prefs.notifyCompleted` is on (batch: one notification per job). Clipboard watching happens in `clipboardWatcher.ts`: on each poll, `parseTelegramLinks(text)` runs before `downloadableLink`. If it finds links and `telegramWatchClipboard` is on, it shows a notification, and clicking it calls `offerTelegram(links, win)`. That function shows the window and sends `appCommand('telegram-links', JSON)`. `setEnabled` takes `{files, telegram}`, and `appBehavior.applyBehavior` passes both prefs.
 
 ## 7. Batch UX
+
 - **Add dialog**: paste any text, links are pulled out and listed with chat/msg and a remove button, plus a duplicate badge for keys already in a job. Start creates one job with N items, run as `tdl dl -u … -u … -d dir`. More than 50 links are written to a temp export JSON and run with `-f` instead, because of command-line length limits on Windows.
 - **Export dialog**: chat, then range, then a preview table with kind filter chips (Videos, Photos and so on) and select-all, then "Download N files (X GB)". The job shows as a collapsible group, and its header shows the summed progress.
 - A notification for a multi-link copy says "Download 12 Telegram messages?".
 
 ## 8. Risks
+
 - **License**: tdl is AGPL-3.0 (confirm). Ship it as a separate executable, unmodified, with its LICENSE and a source link in `resources/tdl/` and the About box. Do not link to it.
 - **Signing and AV**: the sidecar must be codesigned and notarized on macOS. Add `binaries` to the mac config in `electron-builder.yml` and add the path to `asarUnpack`. Windows SmartScreen and AV may flag a Go binary.
 - **Interactive login**: tdl uses TTY prompts and qrterminal. Without a PTY, prompts may not render. Spike this first; if it fails, add `node-pty` (native module, rebuilt by `install-app-deps`).
@@ -98,6 +141,7 @@ Push events (not in IpcContract; update its header comment):
 - **Clipboard privacy**: never log full links (use `redactUrl`), and don't offer links copied while the window is focused (keep the existing rule).
 
 ## 9. Implementation split (disjoint files; W2 lands first as the contract, then W1 and W3 run in parallel)
+
 - **W2 — contract, settings, clipboard**:
   - new `src/shared/telegram.ts` (types, `parseTelegramLinks`, `mediaKindOf`)
   - new `src/shared/fileKind.ts`

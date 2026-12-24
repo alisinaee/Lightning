@@ -312,10 +312,13 @@ test.describe('uploading', () => {
   test.use({ appEnv: { LIGHTNING_E2E_INTERFACES: `b=${LAN_ADDRESS}==usb` } })
 
   test('peers get pieces back over every network, USB-tethered ones too', async ({ lightning }) => {
+    test.setTimeout(150_000)
     const data = seededBytes(4 * MB, 51)
     const torrent = await swarm.seed([named(data, 'shared.bin')], {
       pieceLength: PIECE,
-      uploadLimit: 400 * KB
+      // Slow enough for several of the 10 s rounds in which clients choose whom to send to: at
+      // twice this the other client could have it all before Lightning's turn came.
+      uploadLimit: 200 * KB
     })
     const other = await swarm.leech(torrent)
     let fromLightning = 0
@@ -329,7 +332,7 @@ test.describe('uploading', () => {
     })
 
     await lightning.start(await torrentFileOnDisk(torrent), sha256(data), { networks: ['b'] })
-    const done = await lightning.waitForTorrentStatus('completed', 60_000)
+    const done = await lightning.waitForTorrentStatus('completed', 90_000)
     expect(connected, 'Lightning connected to the other client').toBe(true)
     expect(fromLightning, 'what the other client received from Lightning').toBeGreaterThan(0)
     // What Lightning shows it sent: at least what arrived (a little may still be in flight at the end).

@@ -43,6 +43,8 @@ test.describe('automatic stream count', () => {
       lightning,
       serve
     }) => {
+      // The download alone may take 40 s here; the end-of-test checks come after it.
+      test.setTimeout(120_000)
       const origin = await serve({ size: 256 * BLOCK, bytesPerSecond: 256 * 1024 })
       const accepted = new Set<number>()
       origin.setRule(({ connection, range }) => {

@@ -59,7 +59,9 @@ test('counts, filters and search follow the files of a group @smoke', async ({
   // The group opens by itself and shows the file the search found, and only that one.
   await expect(page.getByText('finished-one.bin').first()).toBeVisible()
   await expect(page.getByText('broken-one.bin')).toBeHidden()
-  await expect(page.getByText('1/1')).toBeVisible()
+  await expect(
+    page.getByText('1/1', { exact: true }).and(page.locator('[data-match-count]'))
+  ).toBeVisible()
 })
 
 test('the up and down buttons mark the match being looked at @smoke', async ({

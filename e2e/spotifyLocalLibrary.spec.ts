@@ -129,6 +129,7 @@ test('matches by ISRC first (best quality wins), then by artist, title and durat
 })
 
 test('a rescan reads only changed files, and the index survives a restart', async () => {
+  test.skip(process.platform === 'win32', 'counts the reads with a shell script')
   const file = join(root, 'idx3.json')
   const lib = createLocalLibrary({ file, ffmpegPath: () => wrapper })
   await lib.refresh([music])

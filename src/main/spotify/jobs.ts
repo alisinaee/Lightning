@@ -1315,6 +1315,8 @@ export class SpotifyJobManager {
       await rm(tmpDir, { recursive: true, force: true })
       await mkdir(tmpDir, { recursive: true })
       worker.received = 0
+      // Stopped while the folder was made: a source that only listens for the stop would miss it.
+      if (ctrl.signal.aborted) return { ok: false, kind: 'transient', message: 'Cancelled' }
       return await provider.fetch(ctx)
     } catch (error) {
       if (isDiskFull(error)) throw error

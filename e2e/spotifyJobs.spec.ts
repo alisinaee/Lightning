@@ -292,7 +292,8 @@ test('a hold touches only in-flight tracks; releaseHold continues', async () => 
     const n = Number(ctx.track.title.replace('Song ', ''))
     if (n === 2 && !held) {
       held = true
-      await pause(80)
+      // Only once the first two are verified, tagged and done, however slow the machine.
+      await waitFor(() => h.manager.list()[0]?.counts.done === 2)
       return { ok: false, kind: 'hold', hold: 'youtube-signin', message: 'Sign in to YouTube' }
     }
     if (n >= 3 && !release) {

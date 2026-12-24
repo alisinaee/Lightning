@@ -45,7 +45,16 @@ async function smallVolume(megabytes: number): Promise<Volume | null> {
       return {
         path,
         dispose: async () => {
-          execFileSync('sudo', ['-n', 'umount', path])
+          // The killed app's helper processes take a moment longer to let go of it.
+          for (let tries = 0; ; tries++) {
+            try {
+              execFileSync('sudo', ['-n', 'umount', path], { stdio: 'pipe' })
+              break
+            } catch (error) {
+              if (tries >= 40) throw error
+              await new Promise((resolve) => setTimeout(resolve, 250))
+            }
+          }
           await rm(path, { recursive: true, force: true })
         }
       }

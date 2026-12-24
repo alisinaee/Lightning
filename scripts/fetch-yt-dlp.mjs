@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -59,7 +58,10 @@ async function fetchTarget(target, checksums) {
     throw new Error(`${asset}: sha256 mismatch (expected ${expected}, got ${actual})`)
   }
 
-  const tmp = join(tmpdir(), `yt-dlp-fetch-${Date.now()}-${target}`)
+  // Beside its final place: it is moved there whole, which only works within one drive (on
+  // Windows the temp folder is often on another).
+  const tmp = join(root, 'vendor', 'yt-dlp', `.fetch-${process.pid}-${target}`)
+  await rm(tmp, { recursive: true, force: true })
   await mkdir(tmp, { recursive: true })
   if (isMac) {
     // The zip holds yt-dlp_macos and _internal/ at its top level. ditto keeps permissions.

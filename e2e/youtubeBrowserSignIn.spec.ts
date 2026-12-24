@@ -74,6 +74,8 @@ const cookie = (domain: string, value: string): Record<string, unknown> => ({
 })
 
 test.describe('fresh YouTube sign-in from the browser extension', () => {
+  test.skip(process.platform === 'win32', 'its stand-in yt-dlp is a shell script')
+
   test('a download stuck on a sign-in gets the browser’s cookies and starts again', async ({
     lightning
   }) => {

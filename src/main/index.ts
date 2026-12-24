@@ -65,6 +65,14 @@ if (testKnobs.hideWindow) {
   for (const method of ['show', 'focus', 'moveTop'] as const) {
     BrowserWindow.prototype[method] = () => {}
   }
+  if (testKnobs.drawWindow) {
+    BrowserWindow.prototype.show = BrowserWindow.prototype.showInactive
+    // Two workers' windows cover each other, and Windows stops drawing a covered one.
+    app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+    // The machine's own pointer rests over the window, and is reported anew whenever another
+    // worker's window opens or closes there, ending the test's hover. Tests send their own events.
+    app.on('browser-window-created', (_event, window) => window.setIgnoreMouseEvents(true))
+  }
 }
 if (!app.requestSingleInstanceLock()) app.exit(0)
 
@@ -173,6 +181,7 @@ function createWindow(): void {
   if (saved?.maximized) mainWindow.maximize()
   trackWindowState(mainWindow)
   mainWindow.on('ready-to-show', () => {
+    if (testKnobs.drawWindow) mainWindow?.showInactive()
     // Started at sign-in: stay in the tray (the tray is what makes a hidden window reachable).
     if (!testKnobs.hideWindow && !startedAtLogin()) {
       mainWindow?.show()
