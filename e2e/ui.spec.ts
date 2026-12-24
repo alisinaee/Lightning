@@ -323,8 +323,15 @@ test.describe('no networks', () => {
       },
       interfacesEnv({ a: NETWORKS['a'] })
     )
-    await lightning.page.getByRole('button', { name: 'Scan again' }).click()
-    await expect(lightning.page.getByText('No downloads yet')).toBeVisible()
+    const ready = lightning.page.getByText('No downloads yet')
+    // Lightning may notice the network by itself first, which takes the button away.
+    await lightning.page
+      .getByRole('button', { name: 'Scan again' })
+      .click({ timeout: 10_000 })
+      .catch(async (error: unknown) => {
+        if (!(await ready.isVisible())) throw error
+      })
+    await expect(ready).toBeVisible()
   })
 })
 
