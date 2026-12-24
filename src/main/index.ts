@@ -69,6 +69,9 @@ if (testKnobs.hideWindow) {
     BrowserWindow.prototype.show = BrowserWindow.prototype.showInactive
     // Two workers' windows cover each other, and Windows stops drawing a covered one.
     app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+    // The machine's own pointer rests over the window, and is reported anew whenever another
+    // worker's window opens or closes there, ending the test's hover. Tests send their own events.
+    app.on('browser-window-created', (_event, window) => window.setIgnoreMouseEvents(true))
   }
 }
 if (!app.requestSingleInstanceLock()) app.exit(0)

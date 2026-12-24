@@ -44,7 +44,7 @@ test.describe('the VPN control in the top bar @smoke', () => {
     await expect(page.getByText('VPN', { exact: true }).first()).toBeVisible()
 
     // The hint says what it does.
-    // Again if it doesn't show: just after launch the bar can still shift under a resting pointer.
+    // Again if it doesn't show: the machine's own pointer can end a hover (see drawWindow).
     await expect(async () => {
       await page.mouse.move(0, 0)
       await vpn.hover()
