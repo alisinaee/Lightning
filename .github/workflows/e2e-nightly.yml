@@ -60,7 +60,8 @@ jobs:
             repeated) args="e2e/lifecycle.spec.ts e2e/recovery.spec.ts --repeat-each=10" ;;
           esac
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum npx playwright test $args
+            # -noreset: the display otherwise restarts whenever no window is open for a moment.
+            xvfb-run --auto-servernum --server-args='-screen 0 1600x1200x24 -noreset' npx playwright test $args
           else
             npx playwright test $args
           fi
