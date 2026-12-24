@@ -1,12 +1,12 @@
 import { test } from './fixtures'
 
 // Temporary: what happens to the pointer while a hint should open.
-for (const draw of ['1', '0']) {
-  test.describe(`hint, drawn=${draw}`, () => {
+for (const through of [false, true]) {
+  test.describe(`hint, through=${through}`, () => {
     test.use({
       appEnv: {
         LIGHTNING_E2E_INTERFACES: 'a=127.0.0.1,v=127.0.0.2=255.0.0.0=vpn=Fake VPN',
-        LIGHTNING_E2E_DRAW_WINDOW: draw
+        LIGHTNING_E2E_DRAW_WINDOW: '1'
       }
     })
     for (let run = 1; run <= 6; run++) {
@@ -14,6 +14,10 @@ for (const draw of ['1', '0']) {
         const page = lightning.page
         const vpn = page.getByRole('switch', { name: 'Use VPN for downloads' })
         await vpn.waitFor()
+        if (through)
+          await lightning.electronApp.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()[0].setIgnoreMouseEvents(true)
+          )
         await page.evaluate(() => {
           const w = window as unknown as { diag: string[] }
           w.diag = []
@@ -60,7 +64,7 @@ for (const draw of ['1', '0']) {
           }).observe(document.body, { childList: true, subtree: true })
         })
         const box = await vpn.boundingBox()
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 3; i++) {
           await page.mouse.move(0, 0)
           await vpn.hover()
           await page.waitForTimeout(3000)
@@ -74,13 +78,18 @@ for (const draw of ['1', '0']) {
         const diag = await page.evaluate(() => (window as unknown as { diag: string[] }).diag)
         const opened = diag.filter((line) => line.includes('HINT OPEN')).length
         console.log(
-          `DIAG ${process.platform} drawn=${draw} run=${run} opened=${opened} ${JSON.stringify({ box, after, where })}\n` +
+          `DIAG ${process.platform} through=${through} run=${run} opened=${opened} ${JSON.stringify({ box, after, where })}\n` +
             diag
               .slice(0, 45)
               .map((line) => `DIAG   ${line}`)
               .join('\n')
         )
       })
+      for (let n = 1; n <= 4; n++) {
+        test(`neighbour ${run}.${n}`, async ({ lightning }) => {
+          await lightning.page.getByRole('switch', { name: 'Use VPN for downloads' }).waitFor()
+        })
+      }
     }
   })
 }
