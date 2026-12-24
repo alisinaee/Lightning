@@ -225,7 +225,9 @@ export function DownloadsScreen({
     targets: Item[],
     action: 'pause' | 'resume' | 'remove' | 'trash'
   ): Promise<void> => {
-    if (busy) return
+    // Pause and resume can follow each other at once (the main process lets a pause wind down
+    // before it resumes); a click on Resume all while the pause was finishing used to be lost.
+    if (busy && (action === 'remove' || action === 'trash')) return
     setBusy(true)
     setActionError(null)
     // The confirmation closes and removed rows leave at once. Waiting on the main process first

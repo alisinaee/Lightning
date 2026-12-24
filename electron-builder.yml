@@ -132,12 +132,11 @@ linux:
     - from: vendor/yt-dlp/linux-${arch}
       to: yt-dlp
       filter: ['yt-dlp']
-    # `npm run fetch-ffmpeg linux-<arch>`; it takes the place of ffmpeg-static's, left out below.
+    # `npm run fetch-ffmpeg linux-<arch>`; it takes the place of ffmpeg-static's, which
+    # scripts/after-pack.mjs removes (a `files` list here would pack the whole project folder).
     - from: vendor/ffmpeg/linux-${arch}
       to: ffmpeg
       filter: ['ffmpeg', 'LICENSE.txt']
-  files:
-    - '!node_modules/ffmpeg-static/ffmpeg'
   target:
     - target: AppImage
       arch: [x64, arm64]

@@ -73,12 +73,15 @@ jobs:
 
       # Not in the repository: the build stops without them (scripts/after-pack.mjs).
       - name: Fetch tdl and yt-dlp
-        shell: bash
+        # PowerShell, whose tar is Windows' own and opens a .zip; Git Bash's can't.
+        shell: pwsh
         run: |
-          for target in win32-x64 win32-arm64; do
+          foreach ($target in 'win32-x64', 'win32-arm64') {
             node scripts/fetch-tdl.mjs $target
+            if ($LASTEXITCODE) { exit 1 }
             node scripts/fetch-yt-dlp.mjs $target
-          done
+            if ($LASTEXITCODE) { exit 1 }
+          }
 
       - name: Build
         run: npx electron-vite build && npx electron-builder --win --publish never

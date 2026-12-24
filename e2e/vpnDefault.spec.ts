@@ -44,8 +44,14 @@ test.describe('the VPN control in the top bar @smoke', () => {
     await expect(page.getByText('VPN', { exact: true }).first()).toBeVisible()
 
     // The hint says what it does.
-    await vpn.hover()
-    await expect(page.getByText(/downloads skip VPN tunnels/).first()).toBeVisible()
+    // Again if it doesn't show: just after launch the bar can still shift under a resting pointer.
+    await expect(async () => {
+      await page.mouse.move(0, 0)
+      await vpn.hover()
+      await expect(page.getByText(/downloads skip VPN tunnels/).first()).toBeVisible({
+        timeout: 3000
+      })
+    }).toPass({ timeout: 15_000 })
 
     // This profile had settings before, so it keeps its off: switch it on, restart, still on.
     await expect(vpn).not.toBeChecked()

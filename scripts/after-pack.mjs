@@ -6,7 +6,7 @@
 //   - A Windows or Linux app without one of those programs fails the build too.
 //   - The archive holds only what electron-builder.yml lists, never local working files.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, chmodSync, existsSync, mkdirSync } from 'node:fs'
+import { copyFileSync, chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPackage } from '@electron/asar'
@@ -64,6 +64,12 @@ export default async function afterPack(context) {
     }
     if (!windows && !packed.includes(`/node_modules/koffi/build/koffi/linux_${arch}/koffi.node`)) {
       throw new Error(`koffi for linux-${arch} is missing: downloads could not pick their network`)
+    }
+    // Linux uses the ffmpeg checked above; ffmpeg-static's would only add its size.
+    if (!windows) {
+      rmSync(join(resources, 'app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg'), {
+        force: true
+      })
     }
     return
   }

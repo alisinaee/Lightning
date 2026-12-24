@@ -498,16 +498,22 @@ export function checkEvents(sessions: DownloadState[][]): void {
       )
       for (const unit of units) {
         const attributed = Object.values(unit.bytesByInterface).reduce((a, b) => a + b, 0)
-        expect(attributed, `${label}: unit ${unit.index} attribution sums to its bytes`).toBe(
-          unit.bytesDownloaded
-        )
+        // Called only to fail: with hundreds of blocks in hundreds of updates, an expect() for each
+        // took a slow machine longer than the test itself.
+        if (attributed !== unit.bytesDownloaded) {
+          expect(attributed, `${label}: unit ${unit.index} attribution sums to its bytes`).toBe(
+            unit.bytesDownloaded
+          )
+        }
         if (unit.rangeEnd !== null) {
           const size = unit.rangeEnd - unit.rangeStart + 1
-          expect(
-            unit.bytesDownloaded,
-            `${label}: unit ${unit.index} within its size`
-          ).toBeLessThanOrEqual(size)
-          if (unit.status === 'completed') {
+          if (!(unit.bytesDownloaded <= size)) {
+            expect(
+              unit.bytesDownloaded,
+              `${label}: unit ${unit.index} within its size`
+            ).toBeLessThanOrEqual(size)
+          }
+          if (unit.status === 'completed' && unit.bytesDownloaded !== size) {
             expect(unit.bytesDownloaded, `${label}: completed unit ${unit.index} is full`).toBe(
               size
             )
