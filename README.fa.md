@@ -29,7 +29,7 @@
 - **همه‌چیز در یک برنامه.** لینک مستقیم، تورنت، یوتیوب، تلگرام و لینک‌های اسپاتیفای.
 - **فارسی و راست‌به‌چپ.** زبان را از بخش «عمومی» در تنظیمات انتخاب کنید.
 
-Lightning رایگان و متن‌باز است.
+&rlm;Lightning رایگان و متن‌باز است.
 
 ## قابلیت‌ها
 
@@ -126,10 +126,10 @@ xattr -dr com.apple.quarantine /Applications/Lightning.app
 
 ## ساختار و فناوری
 
-Lightning با Electron و TypeScript ساخته شده است. رابط کاربری با React و Tailwind CSS است و تورنت با WebTorrent، ویدیو با yt-dlp و ffmpeg و تلگرام با tdl کار می‌کند. نمودار و ساختار پوشه‌ها در [README انگلیسی](README.md#how-it-is-built) آمده است.
+&rlm;Lightning با Electron و TypeScript ساخته شده است. رابط کاربری با React و Tailwind CSS است و تورنت با WebTorrent، ویدیو با yt-dlp و ffmpeg و تلگرام با tdl کار می‌کند. نمودار و ساختار پوشه‌ها در [README انگلیسی](README.md#how-it-is-built) آمده است.
 
 ## سپاس
 
-Lightning بر پایه‌ی [Plexo](https://github.com/anmolkapil/plexo) ساخته‌ی Anmol Kapil است و با مجوز MIT منتشر می‌شود. توضیح کامل قابلیت‌ها در [README انگلیسی](README.md) آمده است.
+&rlm;Lightning بر پایه‌ی [Plexo](https://github.com/anmolkapil/plexo) ساخته‌ی Anmol Kapil است و با مجوز MIT منتشر می‌شود. توضیح کامل قابلیت‌ها در [README انگلیسی](README.md) آمده است.
 
 </div>
