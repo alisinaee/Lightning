@@ -11,6 +11,7 @@ import { toggleSetting } from './settingsToggle'
 import trayTemplate from '../../resources/trayTemplate.png?asset'
 import { IpcChannels } from '../shared/ipc-channels'
 import { buildTrayModel } from '../shared/trayModel'
+import { REPO_URL, reportProblemUrl, SUGGEST_FEATURE_URL } from '../shared/feedback'
 import type { PanelAction } from '../shared/trayPanel'
 import type { DownloadState } from '../shared/types'
 import { getTrayConfig, onTrayConfig } from './trayConfig'
@@ -147,6 +148,16 @@ function buildAppMenu(getWindow: () => BrowserWindow | null): void {
     {
       label: t('Help'),
       submenu: [
+        {
+          label: t('Report a Problem…'),
+          click: () => void shell.openExternal(reportProblemUrl(app.getVersion(), process.platform))
+        },
+        {
+          label: t('Suggest a Feature…'),
+          click: () => void shell.openExternal(SUGGEST_FEATURE_URL)
+        },
+        { label: t('Star on GitHub'), click: () => void shell.openExternal(REPO_URL) },
+        { type: 'separator' },
         { label: t('Logs'), click: () => send(getWindow, 'logs') },
         { label: t('Settings…'), click: () => send(getWindow, 'settings') }
       ]

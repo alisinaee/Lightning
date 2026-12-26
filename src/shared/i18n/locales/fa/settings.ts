@@ -345,5 +345,11 @@ export default {
   to: 'تا',
   'up {size}': 'آپلود {size}',
   '{count} h': '{count} ساعت',
-  '{count} min': '{count} دقیقه'
+  '{count} min': '{count} دقیقه',
+  Feedback: 'بازخورد',
+  'Report a problem': 'گزارش مشکل',
+  'Suggest a feature': 'پیشنهاد قابلیت',
+  'Opens a form on GitHub. Your version and system are filled in.':
+    'فرمی در GitHub باز می‌شود. نسخه و سیستم‌عامل شما از پیش پر شده است.',
+  'It helps other people find Lightning.': 'به دیگران کمک می‌کند Lightning را پیدا کنند.'
 } satisfies Dict

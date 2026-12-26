@@ -5,8 +5,17 @@
 <h1 align="center">Lightning</h1>
 
 <p align="center">
-  <strong>The download manager that uses every network you have, all at once.</strong><br />
-  Wi-Fi, Ethernet, a tethered phone and a VPN can all carry the same file at the same time.
+  <strong>The download manager for slow, filtered and unstable internet.</strong><br />
+  Use every network you have at once, find a DNS that works, and carry on where you stopped.
+</p>
+
+<p align="center">
+  <a href="https://github.com/alisinaee/Lightning/releases"><strong>Download</strong></a> ·
+  <a href="#why-lightning">Why Lightning</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="https://github.com/alisinaee/Lightning/issues/new/choose">Report a problem</a> ·
+  <a href="README.fa.md">فارسی</a>
 </p>
 
 <p align="center">
@@ -16,16 +25,29 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/main.png" alt="Lightning's download list: a group of seven files, three downloading over Wi-Fi and Ethernet and four waiting" width="860" />
+  <img src="docs/screenshots/main.png" alt="Lightning's download list: four files downloading over Wi-Fi and Ethernet together, two finished" width="860" />
 </p>
 
 ---
 
 ## Why Lightning
 
-One connection rarely uses all the bandwidth you have. Your computer sends all its traffic out through a single default route, so a second network sits idle even when it is connected.
+- **Your networks add up.** Wi-Fi, Ethernet, a tethered phone and a VPN can carry the same file together.
+- **It finds a DNS that works.** Lightning tests DNS servers against the site you are downloading from, including Electro, Shecan and Begzar, and can pick the best one by itself.
+- **It survives a bad connection.** Failed pieces are tried again, silent connections are replaced, and a dead link can be swapped for a fresh one without starting over.
+- **One app for the rest.** Direct links, torrents, YouTube, Telegram and Spotify links.
+- **It speaks your language.** English, Persian (right to left) and Russian.
 
-Lightning splits a file into ranges and fetches each range through a specific network interface, in parallel. The pieces are joined as they arrive, and the file is written once, straight into its final place.
+### Lightning or Plexo?
+
+Lightning started from [Plexo](https://github.com/anmolkapil/plexo) by Anmol Kapil, and still takes fixes from it. The idea of downloading over several networks, and much of the engine, comes from there.
+
+- **Choose Lightning** if you need DNS testing, a VPN switch, or YouTube and Spotify links.
+- **Choose Plexo** if you need Usenet, or want a signed macOS app and a stable release today.
+
+### How several networks help
+
+Your computer normally sends everything through one network, so a second one sits idle even when it is connected. Lightning splits a file into pieces and fetches them through each network in parallel.
 
 ```text
                  ┌── Wi-Fi ────────┐
@@ -39,71 +61,160 @@ Faster networks take more pieces, so a slow one never holds the others back.
 
 ## Features
 
-### Downloading
+**Jump to:** [Networks](#networks) · [DNS, VPN and proxy](#dns-vpn-and-proxy) · [Reliable downloads](#reliable-downloads) · [Torrents](#torrents) · [YouTube and video](#youtube-and-video) · [Telegram](#telegram) · [Spotify links](#spotify-links) · [Browser extension](#browser-extension) · [Organising](#organising-your-downloads) · [Limits and schedule](#limits-schedule-and-power) · [Menu bar](#menu-bar-panel) · [Look and language](#look-and-language) · [Privacy](#privacy-and-troubleshooting)
 
-- **Several networks per download.** Choose **All**, **Auto**, or individual networks (Wi-Fi, LAN and so on) for a single download, a group, or the whole app. The networks menu shows how many are active, for example `2/2`.
-- **Direct links, magnet links and `.torrent` files.** For torrents, tick the files you want first, then watch peers, pieces and speed.
-- **Groups.** Add several files at once and choose how many run together (1, 2, 5…). In **Auto** mode the last file left uses every network for top speed. In **Manual** mode set one rule for all files, or one per file.
-- **Download later.** Add a file paused and start it when you like.
+### Networks
+
+- **Several networks per download.** Choose **All**, **Auto** or single networks for one download, a group or the whole app.
+- **Fast networks do more.** Pieces come from a shared queue, so a slow network never holds the others back.
+- **See who did what.** Live speed and share for each network, and a map of every piece coloured by the network that fetched it.
+- **Networks can come and go.** Turn one on or off during a download. One that changes address or wakes from sleep reconnects by itself.
+- **Usage page.** Data used by each connection and each file, with charts.
+
+<p align="center">
+  <img src="docs/screenshots/details.png" alt="A download's details: Wi-Fi and Ethernet combined, speed over time, and a map of pieces coloured by network" width="860" />
+</p>
+
+### DNS, VPN and proxy
+
+- **Choose a DNS** for the app, a group or one download. Built in: Electro, Shecan, Begzar, 403 online, Radar, Cloudflare, Google, Quad9, AdGuard and OpenDNS. You can add your own.
+- **Test DNS for this site** tries each DNS on the link's real host and measures the servers it leads to.
+- **Auto** remembers the best DNS for each site. A DNS that leads to a server with the wrong certificate is flagged and never chosen.
+- **VPN switch.** Lightning detects your VPN and lets you decide whether downloads may use it.
+- **Proxy.** One for the app's own requests, and a separate one for each network (HTTP, HTTPS or SOCKS).
+
+<p align="center">
+  <img src="docs/screenshots/dns.png" alt="The networks menu with the DNS list open: System DNS, Auto, Electro and Shecan" width="860" />
+</p>
+
+### Reliable downloads
+
+- **Safe resume.** Pause, quit and continue later. Lightning checks that the file on the server is still the same before it resumes.
+- **Self-healing.** Failed pieces are tried again, silent connections are replaced, and progress survives a crash or power cut.
 - **Fix a dead link.** Paste a fresh link to the same file and carry on from where it stopped.
-- **Safe resume.** Pause, quit, relaunch and continue. Lightning checks the server's `ETag` and `Last-Modified` first, and refuses to resume a file that has changed rather than corrupt it.
-- **Self-healing.** Failed pieces are retried with backoff, silent connections are replaced, and a network that changes address or wakes from sleep reconnects at once.
-
-### Control
-
-- **Limits.** Cap total speed, switch on slow mode, or give each network its own speed and daily, weekly or monthly data limit.
-- **DNS, with a test.** Pick DNS servers for the app, a group or one download, from a list that includes well-known Iranian ones (Electro, Shecan, Begzar and more). **Test DNS for this site** tries every DNS on a link's real host and measures the servers they lead to. **Auto** uses the best one found for each site. A DNS that sends a site to a server with the wrong certificate is flagged and never chosen.
-- **Proxy.** Use the system proxy, none, or a manual HTTP, HTTPS, FTP or SOCKS5 proxy for the app's own requests.
-- **VPN.** Lightning detects your VPN and lets you switch whether downloads may use it, from the top bar or the menu-bar panel.
-- **Power.** Keeps the computer awake while a download runs.
-- **Schedule.** Weekly run or pause windows (overnight ones too), each with an optional speed cap.
-- **When downloads finish.** Optionally ask whether to quit, sleep or shut down; a file can also open itself, or show in its folder, when done.
-- **Sign-in, cookies and headers.** Basic auth (or `user:pass@` in a link), a Referer, cookies (paste or import `cookies.txt`), a User-Agent and extra headers per download. They are never sent on to another host after a redirect.
+- **Force a new link.** When the server cannot prove the file is the same, you can still swap the link: Lightning downloads the last few pieces again and carries on.
 - **Checksums.** Paste a SHA-256, SHA-1 or MD5 and the finished file is verified.
-- **Browser extension.** Chrome, Edge, Brave, Arc, Opera, Vivaldi, Firefox and Safari can hand downloads to Lightning. Settings → Browser adds it in a click or two and it pairs by itself (see `extension/`).
-- **Extras.** Start at login (hidden in the tray) and offer to download links you copy.
+- **Sign-in, cookies and headers.** Basic auth, a Referer, cookies (paste or import `cookies.txt`), a User-Agent and extra headers for each download. They are never sent on to another host after a redirect.
+- **Duplicate warning.** Tells you before you download something you already have.
 
-### Your list
+### Torrents
 
-- **Sidebar filters** by status (Downloading, Queued, Paused, Completed, Failed) and by file type: video, audio, archives, documents, programs, images, torrents, disk images.
-- **File-type badges** (`MP4`, `RAR`, `ISO`…) in a colour for each kind, and a tinted row, sorted to the top, for anything in progress.
-- **Resizable, sortable columns** and search with previous/next and a counter such as `1/23`. Long names can wrap onto several lines.
-- **Right-click or `⋯` on any row** for open, show in folder, details, pause/resume/retry, fix link, copy link, copy name or location, download again, remove from list, delete file, or cancel and delete partial data. Anything destructive asks first, and bulk actions apply to the whole selection.
-- **A status bar** with the count, total speed and the speed of each network.
-- **YouTube and Telegram tabs.** The row of three icons at the top of the sidebar switches between **Downloads**, **Telegram** and **YouTube**. The filters under it follow the tab, and a tab pulses while something in it is downloading. YouTube videos download at the quality you pick, and when YouTube asks you to sign in, Lightning offers to use your browser's cookies. Telegram files download through the Telegram downloader, with your own account.
+- Open magnet links and `.torrent` files, and tick only the files you want.
+- Watch peers, pieces and speed. Peers are reached over every network that is on.
 
-<p align="center">
-  <img src="docs/screenshots/details.png" alt="A finished download's details: speed over time and each network's share of the file" width="860" />
-</p>
+### YouTube and video
 
-Open any download to see its speed over time, what each network contributed, and a map of every chunk coloured by the network that fetched it.
-
-### The menu-bar panel
-
-Click the bolt in the menu bar (macOS) for a small panel instead of a menu: the total speed and a live graph, each network's share, the downloads running now, and a row of buttons.
-
-- **Speed beside the icon.** The total speed sits next to the bolt, the number over its unit, in KB/s or MB/s as you choose (or automatic). It turns yellow while something downloads and reads `0` when everything is paused.
-- **Your own buttons.** Press **Edit** to drag the buttons into order, remove some and add others from a shelf: new download, several links, pause all, resume all, VPN on/off, slow mode on/off, open the downloads folder, Telegram, check for updates, logs, Settings and Open. The panel holds at most six, and each grows or shrinks to fit.
-- **Pin.** Pin keeps the panel open while you work elsewhere. Without it, a click outside closes it.
-- **Everything counts.** YouTube and Telegram downloads are included in the speed and the counts.
-
-### History and settings
-
-- **History** keeps every finished file with search, size, date, uploaded bytes and a mark when the file has gone missing. Rename a file (on disk too, if it is still there), show it in Finder or Explorer, remove it from history only, or clear the lot.
-- **Settings** opens in a window of its own, so you can keep working in the main window beside it. The pages are General, History, Usage, Appearance, Network, Notifications, Power, Schedule, Browser, Telegram, YouTube, Interface and Status bar. Changes apply and save as you make them.
-- **Appearance.** Text size, light or dark, six accent colours, and on macOS the **window glass**: how see-through the window is (0 to 90%) and how strongly it blurs what is behind it (off, standard or strong).
-- **A first-run intro and tour.** The first launch plays a short intro, then a step-by-step tour of the main screens. Both can be replayed from Settings → Interface.
-- **Logs window and diagnostic report** with sensitive details redacted, for when something goes wrong.
+- Save a video or only its audio, at the quality you pick, one at a time or as a playlist.
+- When YouTube asks you to sign in, Lightning offers to use your browser's cookies.
+- With the browser extension, find the video on other sites too, including `.m3u8` streams.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings in its own window, on the Appearance page: text size, theme, window glass and accent colours" width="720" />
+  <img src="docs/screenshots/youtube.png" alt="The YouTube tab: videos downloading, queued, paused and finished" width="860" />
 </p>
+
+### Telegram
+
+- Download files from messages, or from a range of a chat, with your own account.
+- Copy a message link and it can join the queue by itself.
+- Filter by videos, photos, audio and documents.
+
+<p align="center">
+  <img src="docs/screenshots/telegram.png" alt="The Telegram tab: a group of messages downloading and a finished document" width="860" />
+</p>
+
+### Spotify links
+
+- Paste a track, album or playlist link. Lightning looks each track up on YouTube or SoundCloud, downloads it and adds the title, artist, album and cover. Nothing is taken from Spotify's own audio.
+- Pick Original (Opus), M4A or MP3. Tracks you already have are skipped.
+- Use your own lossless sources, such as your music server or library, for FLAC or ALAC.
+
+<p align="center">
+  <img src="docs/screenshots/spotify.png" alt="The Spotify tab: a playlist downloading, a finished album and a queued track" width="860" />
+</p>
+
+Download only what you have the right to.
+
+### Browser extension
+
+- Works with Chrome, Edge, Brave, Arc, Opera, Vivaldi, Firefox and Safari. Settings → Browser adds it in a click or two, and it pairs by itself.
+- Takes over the browser's downloads, sends links from the right-click menu, and scans a page for files.
+- Starts Lightning when it is closed. See [`extension/`](extension/README.md).
+
+### Organising your downloads
+
+- **Groups.** Add many links at once, choose how many run together, and let **Auto** share the networks between them.
+- **Filters** by status and file type, search, sortable columns and a badge for each kind of file.
+- **Download later.** Add a file paused and start it when you like.
+- **Bulk actions** for everything you select. Anything destructive asks first.
+- **Clipboard.** Links you copy can be offered for download.
+- **Auto sync.** A finished download whose file you moved or deleted leaves the list by itself. Your files are never touched.
+- **Status bar.** Count, total speed, each network and free space, with a menu of live details. You choose what it shows.
+- **Notifications** when downloads finish.
+- **History.** Search finished files, rename them, open them or show them in their folder.
+
+### Limits, schedule and power
+
+- **Speed and data limits.** Cap the total speed, or give each network its own speed and its own daily, weekly or monthly data limit.
+- **Slow mode.** One switch to leave room for calls and streaming.
+- **Schedule.** Weekly windows to run or pause, each with an optional speed cap.
+- **Power.** Keeps the computer awake while downloading, and can offer to quit, sleep or shut down at the end. A finished file can also open by itself.
+- **Start at login**, hidden in the menu bar or tray (macOS and Windows).
+
+### Menu-bar panel
+
+<img src="docs/screenshots/menu-bar.png" alt="The menu-bar panel: total speed, each network's share, running downloads and six buttons" width="280" align="right" />
+
+- Click the bolt in the menu bar (macOS) to see the total speed, a live graph, each network's share and what is downloading.
+- The speed can sit beside the icon, in KB/s or MB/s.
+- Arrange up to six buttons of your own: new download, pause all, VPN, slow mode and more.
+- Pin it to keep it open while you work elsewhere.
+
+<br clear="all" />
+
+### Look and language
+
+- English, Persian (right to left) and Russian.
+- Light or dark, six accent colours, four text sizes, and see-through window glass on macOS.
+- A short tour on first launch, and Settings in a window of its own with search.
+
+<p align="center">
+  <img src="docs/screenshots/persian.png" alt="Lightning in Persian, laid out from right to left" width="860" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings, on the Appearance page: text size, theme, window glass and colours" width="640" />
+</p>
+
+### Privacy and troubleshooting
+
+- The browser extension talks to Lightning on your own computer only, with a private key.
+- Proxy passwords are encrypted by the macOS keychain.
+- A Logs window and a diagnostic report help when something goes wrong. Read the report before you share it: it lists your network addresses and settings.
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/alisinaee/Lightning/releases). Lightning checks the same page for updates.
+Open [Releases](https://github.com/alisinaee/Lightning/releases) and take the file for your computer from the newest version:
 
-Builds are unsigned. On macOS, right-click the app and choose **Open** the first time. An app you build yourself launches without that prompt.
+| Computer                             | File        |
+| ------------------------------------ | ----------- |
+| Mac with Apple silicon (M1 or later) | `arm64.dmg` |
+| Mac with Intel                       | `x64.dmg`   |
+| Windows 10 or 11                     | `setup.exe` |
+| Ubuntu, Debian, Mint                 | `.deb`      |
+| Fedora, RHEL, openSUSE               | `.rpm`      |
+| Any other Linux                      | `.AppImage` |
+
+Lightning isn't signed yet, so your system may warn you the first time:
+
+- **macOS says it is damaged or can't be opened:** move Lightning to Applications, run the command below in Terminal, and open it again.
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/Lightning.app
+  ```
+
+- **Windows protected your PC:** choose **More info**, then **Run anyway**.
+
+Lightning checks the same page for updates.
 
 ## Requirements
 
@@ -127,6 +238,69 @@ Combining networks only helps when each one has its **own route to the internet*
 3. **Bind.** Worker connections are bound to specific network interfaces. Each interface starts with 8 and grows up to 32 while the server keeps accepting them. It drops back when the server refuses.
 4. **Steal work.** Chunks come from a shared queue, so fast networks do more of the work.
 5. **Recover.** Failed chunks go back in the queue, and connections that go silent for 20 seconds are replaced.
+
+## Help and feedback
+
+- **Something broke?** [Report a problem](https://github.com/alisinaee/Lightning/issues/new?template=bug_report.yml).
+- **Missing something?** [Suggest a feature](https://github.com/alisinaee/Lightning/issues/new?template=feature_request.yml).
+- **Does it work for you?** A star helps other people find Lightning.
+
+You can write in English or Persian.
+
+## How it is built
+
+Lightning is an [Electron](https://www.electronjs.org) app written in TypeScript. The window only shows things and asks for them. The main process does the downloading, and the two talk through one typed list of messages.
+
+```mermaid
+flowchart LR
+  EXT["Browser extension"] -->|"local address + key"| MAIN
+  UI["Window<br/>React"] <-->|"typed messages"| PRE["Preload<br/>safe bridge"]
+  PRE <--> MAIN["Main process"]
+  MAIN --> ENG["Download engine<br/>split, retry, resume"]
+  MAIN --> TOR["Torrents<br/>WebTorrent"]
+  MAIN --> TOOLS["yt-dlp, ffmpeg, tdl<br/>separate programs"]
+  ENG --> NET["Network layer<br/>DNS, proxy, limits"]
+  TOR --> NET
+  TOOLS --> NET
+  NET --> WIFI["Wi-Fi"]
+  NET --> ETH["Ethernet"]
+  NET --> USB["Phone over USB"]
+  NET --> VPN["VPN"]
+```
+
+### Where things are
+
+```text
+src/
+├── main/            the app itself: files, networks and downloads
+│   ├── download/    splitting, retrying, resuming, history; torrent/ inside it
+│   ├── network/     network list, binding, DNS tests, proxy, limits, VPN
+│   ├── groups/      sharing networks between the files of a group
+│   ├── youtube/     yt-dlp jobs and sign-in
+│   ├── telegram/    tdl jobs and sign-in
+│   ├── spotify/     finding, checking and tagging tracks
+│   └── ipc/         answers the window's messages
+├── preload/         the only bridge between the window and the app
+├── renderer/        the window: React screens, components and stores
+└── shared/          types, messages and translations used by both sides
+extension/           the browser extension
+e2e/                 tests that drive the real app
+```
+
+### Technology
+
+| Part            | Built with                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| App             | Electron 44, TypeScript                                                                                               |
+| Interface       | React 19, Tailwind CSS 4, Base UI, Zustand, Phosphor icons, TanStack Virtual                                          |
+| Networks        | Node.js sockets tied to one network through system calls (koffi) on macOS and Linux, and by source address on Windows |
+| Torrents        | WebTorrent                                                                                                            |
+| Video and audio | yt-dlp, ffmpeg                                                                                                        |
+| Telegram        | tdl                                                                                                                   |
+| Build           | electron-vite, Vite, electron-builder                                                                                 |
+| Tests           | Playwright, fast-check                                                                                                |
+
+The window runs in Electron's sandbox with context isolation, so the page has no direct access to your files.
 
 ## Build from source
 
@@ -160,10 +334,6 @@ npm run test:e2e         # full Playwright suite, including integrity and chaos 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/TESTING.md](docs/TESTING.md).
 
-## Built with
-
-Electron, React 19, TypeScript, Tailwind CSS v4, Base UI, Zustand, WebTorrent, electron-vite, electron-builder and Playwright.
-
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Based on [Plexo](https://github.com/anmolkapil/plexo), © 2026 Anmol Kapil.
