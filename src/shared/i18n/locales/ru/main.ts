@@ -115,5 +115,8 @@ export default {
     other: 'Завершено {count} загрузок. Что дальше?'
   },
   '{count} downloading · ↓ {speed}': 'Загружается: {count} · ↓ {speed}',
-  '{count} paused': 'На паузе: {count}'
+  '{count} paused': 'На паузе: {count}',
+  'Report a Problem…': 'Сообщить о проблеме…',
+  'Suggest a Feature…': 'Предложить функцию…',
+  'Star on GitHub': 'Поставить звезду на GitHub'
 } satisfies Dict

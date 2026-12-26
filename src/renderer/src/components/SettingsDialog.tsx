@@ -4,12 +4,14 @@ import { BrowserPage } from './BrowserPage'
 import { SchedulePage } from './SchedulePage'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '@shared/i18n/react'
+import { REPO_URL, reportProblemUrl, SUGGEST_FEATURE_URL } from '@shared/feedback'
 import type { LanguageSetting } from '@shared/i18n'
 import { applyGlass } from '../utils/syncSettings'
 import { useAppStore } from '../store/useAppStore'
 import { YoutubeOptionsPanel } from './youtube/YoutubeOptionsSheet'
 import { SpotifyOptionsPanel } from './spotify/SpotifyOptionsSheet'
 import {
+  ArrowSquareOut,
   Bell,
   CalendarBlank,
   CaretRight,
@@ -394,6 +396,28 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }): R
                   )}
                 </div>
               )}
+              <div className="ios-title">{t('Feedback')}</div>
+              {[
+                {
+                  label: t('Report a problem'),
+                  hint: t('Opens a form on GitHub. Your version and system are filled in.'),
+                  url: reportProblemUrl(initial.version, window.lightning.platform)
+                },
+                { label: t('Suggest a feature'), url: SUGGEST_FEATURE_URL },
+                {
+                  label: t('Star on GitHub'),
+                  hint: t('It helps other people find Lightning.'),
+                  url: REPO_URL
+                }
+              ].map(({ label, hint, url }) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer" className="ios-row">
+                  <span className="ios-label">
+                    {label}
+                    {hint && <span className="ios-hint">{hint}</span>}
+                  </span>
+                  <ArrowSquareOut className="size-4 text-muted-foreground rtl:-scale-x-100" />
+                </a>
+              ))}
               <div className="ios-title">{t('Downloads')}</div>
               <NumberField
                 label="Files at once"

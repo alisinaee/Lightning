@@ -1,0 +1,43 @@
+name: Report a problem / گزارش مشکل
+description: Something doesn't work as it should. English or Persian is fine.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lightning version
+      description: Settings → General → About
+      placeholder: 1.0.0-rc.62
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: networks
+    attributes:
+      label: Networks in use
+      description: Only if it is about downloading.
+      placeholder: Home Wi-Fi and a phone over USB, VPN on
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: >-
+        Optional. Help → Logs → Copy errors only. Issues are public: remove IP addresses,
+        private links, names and folder paths before you paste.
+      render: text

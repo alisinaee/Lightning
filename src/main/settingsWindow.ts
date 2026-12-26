@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n'
 import { registerGlassWindow } from './glass'
-import { BrowserWindow, nativeTheme, screen, type Display } from 'electron'
+import { BrowserWindow, nativeTheme, screen, type Display, shell } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import { join } from 'path'
 import { IpcChannels } from '../shared/ipc-channels'
@@ -75,9 +75,12 @@ export function openSettingsWindow(page?: string, host?: BrowserWindow | null): 
   window.on('closed', () => {
     current = null
   })
-  // Its page is its own: no other place to go, and no new windows.
+  // Its page is its own: no other place to go, and no new windows. Web links open in the browser.
   window.webContents.on('will-navigate', (event) => event.preventDefault())
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     void window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/#${hash}`)
   } else {

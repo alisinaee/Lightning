@@ -43,6 +43,11 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     page: 'General',
+    label: 'Feedback',
+    keywords: ['report', 'problem', 'bug', 'issue', 'suggest', 'feature', 'star', 'github', 'help']
+  },
+  {
+    page: 'General',
     label: 'Files at once',
     keywords: ['parallel', 'simultaneous', 'queue', 'concurrent']
   },

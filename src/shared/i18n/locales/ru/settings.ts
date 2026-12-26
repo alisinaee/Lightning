@@ -355,5 +355,11 @@ export default {
   to: 'до',
   'up {size}': 'отдано {size}',
   '{count} h': '{count} ч',
-  '{count} min': '{count} мин'
+  '{count} min': '{count} мин',
+  Feedback: 'Обратная связь',
+  'Report a problem': 'Сообщить о проблеме',
+  'Suggest a feature': 'Предложить функцию',
+  'Opens a form on GitHub. Your version and system are filled in.':
+    'Откроется форма на GitHub. Версия и система уже указаны.',
+  'It helps other people find Lightning.': 'Так Lightning смогут найти другие.'
 } satisfies Dict

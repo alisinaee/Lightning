@@ -101,5 +101,8 @@ export default {
   'Shut down': 'خاموش کردن',
   '{count} downloads completed. What now?': '{count} دانلود کامل شد. حالا چه کنیم؟',
   '{count} downloading · ↓ {speed}': '{count} در حال دانلود · ↓ {speed}',
-  '{count} paused': '{count} متوقف'
+  '{count} paused': '{count} متوقف',
+  'Report a Problem…': 'گزارش مشکل…',
+  'Suggest a Feature…': 'پیشنهاد قابلیت…',
+  'Star on GitHub': 'ستاره دادن در GitHub'
 } satisfies Dict
